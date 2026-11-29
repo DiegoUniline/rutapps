@@ -37,11 +37,12 @@
     ".claude/ejemplos/caja-chica/riesgos.md": "087bd1625a2b784ee85d993b8280e24a1f6518b2a712cffac0b2b2b8392c126e",
     ".claude/ejemplos/caja-chica/sistema-diseno.md": "8b4ef640c7e73ce5d52ff2f4172155175d2beb305b39542ae463cd124c6685a9",
     ".claude/hooks/guardian.cjs": "46b71f2ca6575da8015798d321f15b71b33f47383f48798026f8b882ef385142",
-    ".claude/hooks/memoria.cjs": "d4d1a0cabb08d3ba05249c36aae8c92bcf3a293e39c1c58eec71eed95843862a",
+    ".claude/hooks/memoria.cjs": "0a07e8208cfd5df43b9409344b3582e2d25fe1f60b79e08315619f5bc6d337f9",
     ".claude/hooks/recordatorio.cjs": "8993612e90ecfd8225ce4cce95f04c8f5e6a211f8b3a706074c2f2dded682472",
-    ".claude/hooks/sesion.cjs": "c5cfb77b1c99637565d4cd41c5b3e075df59402e54c97769536e27cec1594255",
+    ".claude/hooks/sesion.cjs": "cb1f1cba9d8180cb99d1114688089919d7e2f905c5f942ad7378e7b8e6699e8d",
     ".claude/scripts/contexto.cjs": "fa555de9d008bef73be9dc2c91381397908fcd484d0fa0bff964c6fa1e61294a",
     ".claude/scripts/instintos.cjs": "992c78c4ae98c568bc23934c926c33761ae28f9aae4e7e9e1b7d9408ab6c0c36",
+    ".claude/scripts/mapa.cjs": "339a2ed2ddcc5ebd0f6ccd0e5513f97416aa946e8e926d08c6f3d049c0a89b36",
     ".claude/scripts/presupuesto.cjs": "c8e0c91415ca262951324cecd87de9b6d18bb8f448407e86fa52389438b21411",
     ".claude/scripts/revisar-config.cjs": "dea72197927937acf0548d4f28a8dff54aaa72fd684d9fcac2ea793ee2e7c13c",
     ".claude/settings.json": "d4c33b68e39645b70e43ce0079d66c4c0067d09c3853c2e8db9567ba378cbfc8",
@@ -168,7 +169,7 @@
     ".claude/skills/inventario/SKILL.md": "234b39acbc2a6c77c1396c7f7d0ba4787477ddc110df1851874f42c43f2d1d25",
     ".claude/skills/investigacion-giro/SKILL.md": "d44accf73980cf87f01ab43b6ebf836285599efd20905b36d46716757e8d6484",
     ".claude/skills/memoria-asociativa/references/formato-grafo.md": "039147b422ea15d063f9ead634fbecc94f7cdd9396b3ade0d0141475124c0dae",
-    ".claude/skills/memoria-asociativa/SKILL.md": "bbbfa74ccd1aa6e9e814a7f67abfa9980077d0354516badf60ef2179131c5547",
+    ".claude/skills/memoria-asociativa/SKILL.md": "1a403dcfd7463da7fffd7e0abc680e869115864e3eb437598e19c20ce1d9472e",
     ".claude/skills/migraciones-seguras/SKILL.md": "356699cd96b16e3e51952aba9c4617fb2c2b4ccc1adeba43d3d1e3fbfc346ec0",
     ".claude/skills/mobile-ux-architect/references/auditoria-evidencia.md": "fd24932df09568aa42ff1b9312ba777f8152f07a0f6947b98e517ddc4fff0a7d",
     ".claude/skills/mobile-ux-architect/references/patrones-moviles.md": "a4aa69f8a47cb2cd204511b8c7fd6af5fa490ce621eb1a273c6428862aca044d",
@@ -508,5 +509,5 @@
     ".claude/skills/webapp-testing/SKILL.md": "51b7349e77ec63b7744a6f63647e7566a0b4d2e301121cc10e8c2113af6556a2"
   },
   "source": "DiegoUniline/unilineagents",
-  "lastCheckedRevision": "10396aafd349d0c25974efd07da70c00b48829da"
+  "lastCheckedRevision": "6bfb0f7fa2a6"
 }

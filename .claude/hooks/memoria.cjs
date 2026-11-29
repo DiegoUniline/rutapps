@@ -24,6 +24,8 @@ function evaluar(input) {
     .map(l => l.slice(3).replace(/^"|"$/g, '').split(' -> ').pop())
     .filter(f => !IGNORAR.test(f));
   if (!cambiados.length) return null;
+  // El mapa de impacto se rehace solo (sin IA) si el código cambió después de la última vez.
+  try { require(path.join(__dirname, '..', 'scripts', 'mapa.cjs')).cargar(proyecto); } catch {}
   const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch { return 0; } };
   const ultimoCodigo = Math.max(...cambiados.map(f => mtime(path.join(proyecto, f))));
   const ultimaMemoria = Math.max(...memoria.map(mtime));

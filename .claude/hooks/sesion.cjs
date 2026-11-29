@@ -27,6 +27,12 @@ if (fs.existsSync(estado) || fs.existsSync(path.join(docs, '00-mapa.md'))) {
 } else {
   out += '\n\n## Estado del proyecto\nNo existe /docs. Si se va a trabajar en este proyecto, sugiere /iniciar.\n';
 }
+// Mapa de impacto (cerebro chico): se carga completo porque es pequeño; el detalle se consulta con mapa.cjs impacto.
+try {
+  let m = fs.readFileSync(path.join(docs, 'contexto', 'mapa.md'), 'utf8');
+  if (m.length > 4000) m = m.slice(0, 4000) + '\n…(recortado: usa mapa.cjs impacto)';
+  out += '\n' + m + '\n';
+} catch {}
 // Instintos con confianza alta (≥ 0.7): patrones aprendidos con evidencia, máximo 5.
 try {
   const ins = JSON.parse(fs.readFileSync(path.join(docs, 'instintos.json'), 'utf8')).instintos || [];

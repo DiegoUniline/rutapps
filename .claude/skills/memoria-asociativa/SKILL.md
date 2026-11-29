@@ -8,6 +8,9 @@ description: Recuperación selectiva de contexto por módulo y relaciones verifi
 **Idea:** una pista («ventas», «cancelar cobro», «inventario») recupera un índice, no el proyecto completo. La memoria vive en archivos versionados, NO en los pesos del modelo; el agente no aprende permanentemente solo por conversar. Inspiración: índices de recuperación/consolidación de memoria humana, como ANALOGÍA, no como copia biológica.
 
 ## Ruta de uso
+0. **Mapa de impacto primero (automático, sin IA):** `docs/contexto/mapa.md` ya viene cargado al iniciar sesión. Ante cualquier cambio ejecuta
+   `node .claude/scripts/mapa.cjs impacto <archivo|tabla|función|edge-function|módulo>` (`--risk high` en dinero, permisos, stock o seguridad).
+   Devuelve código que lo usa, funciones SQL y triggers que lo tocan, y las SECCIONES exactas (`archivo:línea-línea`) a leer con Read offset/limit. NO leas el documento completo si el mapa te dio la sección. Detecta dependencias de código; las reglas de negocio siguen en los docs: si el mapa dice «ninguna sección lo cita», revisa el código y documenta lo que confirmes. El mapa se regenera solo (hook Stop o al consultar si está viejo).
 1. **Enfocar:** identifica módulo y riesgo desde la petición. Antes de abrir documentos grandes, ejecuta el enrutador pequeño:
    `node .claude/scripts/contexto.cjs route ventas --risk normal`
    Si el script no está instalado, inspecciona SOLO el índice `docs/contexto/relaciones.json` y `docs/modulos/<modulo>.md`; no inventes rutas.
