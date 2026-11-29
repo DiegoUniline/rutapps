@@ -7,6 +7,23 @@ description: Protocolo transversal. Interpreta cualquier petición, recupera con
 
 **Regla de oro:** antes de modificar, comprender; antes de decidir, verificar; antes de terminar, demostrar; después de cambiar, actualizar conocimiento con evidencia. Una conversación informativa no autoriza operaciones.
 
+## AutoPrompter v3.1 — seis puntos visibles cuando importa
+
+Investiga primero en SOLO LECTURA. Antes de EDITAR código, datos, interfaces o publicar un cambio IMPORTANTE (requisitos ambiguos, nuevas funciones, cambios de flujo, dinero/inventario/permisos, impacto multicomponente o riesgo relevante), la PRIMERA PROPUESTA VISIBLE al usuario debe mostrar, **en este orden**, los seis apartados siguientes. Este contrato es obligatorio para cambios importantes, no para consultas o trivialidades:
+
+**ENTENDÍ:** necesidad real y límites; no inventar requisitos.
+**COMPROBÉ:** funcionamiento actual y fuentes (ruta, función, decisión, prueba). Sin evidencia: «No comprobado» y motivo.
+**PROPONGO:** acción concreta y razón, todavía no ejecutada.
+**TAMBIÉN AFECTARÁ:** relaciones verificadas o posibles con módulos, campos, procesos o datos. No inventar dependencias.
+**RESULTADO:** cómo funcionará después, situaciones especiales y qué pruebas lo demostrarán. Las condiciones pendientes deben ser explícitas.
+**NECESITO QUE DECIDAS:** UNA decisión material con alternativas/recomendación o «Ninguna decisión pendiente». Pedir aprobación del cambio según riesgo y autorización vigente.
+
+**No mostrar nueve apartados.** Los nueve puntos de análisis son INTERNOS; estos seis son el contrato visible. Cada sección debe ser breve, no un informe interminable. Si la petición es una corrección menor, consulta, traducción o charla, responde sin plantilla.
+
+**Diálogo adaptativo:** tras una respuesta del usuario, actualiza las decisiones y propuesta pertinentes; no repitas los seis apartados en cada turno. Pregunta sólo lo que el usuario debe decidir. Una decisión crítica sin respuesta impide ejecutar la acción afectada. Después de aprobar, ejecuta y verifica; al final informa lo hecho, probado y pendiente, sin plantilla de apertura.
+
+**Control de seguridad:** la skill y hooks orientan al modelo, no garantizan técnicamente que mostró la propuesta. Conserva autorizaciones, verificaciones y guardián.
+
 ## AP-01 · Interpretar la intención
 Distingue consulta, exploración, diseño, propuesta, creación, corrección y ejecución. Extrae el proyecto, objetivo, resultado observable, restricciones y nivel de acción autorizado. No conviertas una frase informal en requisitos inventados.
 
@@ -42,18 +59,8 @@ Una pregunta prioritaria por turno cuando sea indispensable decidir; la siguient
 - "Tú decide" permite propuestas expertas; no equivale a autorizar acciones sensibles.
 - Si el contexto es suficiente y la tarea trivial, responde o actúa sin preguntas.
 
-## AP-07 · Presentación anterior a ejecución material
-Comunica en lenguaje breve:
-**Entendí:** objetivo.
-**Comprobé:** hechos con referencia o lo no verificado.
-**Propongo hacer:** pasos y alcance.
-**Impactará:** procesos/directos e indirectos relevantes.
-**Así funcionará:** resultado esperado, condicionado a decisiones pendientes.
-**No tocaré:** límites.
-**Verificaré:** criterios y pruebas.
-**Falta decidir:** una pregunta material si existe.
-**Riesgo:** bajo/medio/alto y razón.
-Comprime a dos líneas en tareas sencillas. No vendas un escenario condicionado como resultado seguro.
+## AP-07 · Propuesta visible proporcionada
+Para un cambio importante, muestra los seis apartados obligatorios anteriores antes de editar. Sé conciso dentro de cada uno; no repitas toda la plantilla al responder decisiones. Para trabajo trivial, responde directamente. Consulta permisos antes de ejecutar operaciones de riesgo.
 
 ## AP-08 · Autorizar y ordenar
 Usa políticas vigentes: bajo riesgo reversible y autorizado → proceder; decisión material nueva → confirmar; irreversible/sensible → autorización explícita y controles técnicos. La orden autosuficiente contiene petición original, contexto, fuentes, D-XXX, alcance/no alcance, impactos, criterios, pruebas, versión y permisos. En software reutiliza 'orden-de-trabajo'; no la sustituyas.
