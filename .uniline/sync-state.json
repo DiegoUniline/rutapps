@@ -3,6 +3,8 @@
   "files": {
     ".claude/agents/arquitecto.md": "2a3438299038fdc84f50263a08a605e0dff7eafd808fdc3e6fddf57b8871d010",
     ".claude/agents/auditor.md": "d5ed4d5e13f218dfcea5dbdb7f09a1e136c40b1fc35081218b06c8b3d7489edf",
+    ".claude/agents/cartografo.md": "1ddd77045fbcc997858b13b2eed0fbad1b308f2384d8253a93e53f1990639346",
+    ".claude/agents/comprobador.md": "b7ed39d46be2b8ad5a5314eeb97e1b0cab986219d19e0f6b1b4992be46c9cfd6",
     ".claude/agents/desarrollador.md": "fb3e0c3798d4dad63cf2690114b5aa204df92fda37c58597d9c7e4b9bf3ff4b3",
     ".claude/agents/evaluador.md": "ac24622718b2ec071d5b3b2dfb7e2d59fecd0c7a0ac8a2c8e5de37c8929d7b83",
     ".claude/agents/qa.md": "cd3107a699c19523fa7738979a51d10c73a176762d2c0e99316ae1252e5c878d",
@@ -42,7 +44,7 @@
     ".claude/hooks/sesion.cjs": "cb1f1cba9d8180cb99d1114688089919d7e2f905c5f942ad7378e7b8e6699e8d",
     ".claude/scripts/contexto.cjs": "fa555de9d008bef73be9dc2c91381397908fcd484d0fa0bff964c6fa1e61294a",
     ".claude/scripts/instintos.cjs": "992c78c4ae98c568bc23934c926c33761ae28f9aae4e7e9e1b7d9408ab6c0c36",
-    ".claude/scripts/mapa.cjs": "339a2ed2ddcc5ebd0f6ccd0e5513f97416aa946e8e926d08c6f3d049c0a89b36",
+    ".claude/scripts/mapa.cjs": "87bb0c59851d4f6ad5aa507d7f682eb9688ced1f51d8d0493279d347bed4cd79",
     ".claude/scripts/presupuesto.cjs": "c8e0c91415ca262951324cecd87de9b6d18bb8f448407e86fa52389438b21411",
     ".claude/scripts/revisar-config.cjs": "dea72197927937acf0548d4f28a8dff54aaa72fd684d9fcac2ea793ee2e7c13c",
     ".claude/settings.json": "d4c33b68e39645b70e43ce0079d66c4c0067d09c3853c2e8db9567ba378cbfc8",
@@ -66,6 +68,8 @@
     ".claude/skills/cfdi-mexico/SKILL.md": "d8890b012919df4886f0b787b1bd34886f94974a1c68a57bb2e2f5727e329203",
     ".claude/skills/clasificacion-hallazgos/references/rubrica.md": "29c2e3274d5fbef90fc1515b2252bf616bd59a245846d4ab725eb37c01878ed6",
     ".claude/skills/clasificacion-hallazgos/SKILL.md": "5046270aecf6d322e8836313254b1ea056a2a192f002e4074c8efcee06087e07",
+    ".claude/skills/color-ux/scripts/colores.cjs": "6b5db8fdcfb496a12d3b51d7f3c6cdf4b7a78ba68849a9a06b7bbccbd5f1e55f",
+    ".claude/skills/color-ux/SKILL.md": "6468fbb7ef1e976fbb6cd825f35e5b6d05252cdad77cdecb12c680e122b3c67f",
     ".claude/skills/composition-patterns/AGENTS.md": "89e3ddd58fcf99a53a50e25dfd21b8cde1be5f10b7df6bacd3dfa6796932f516",
     ".claude/skills/composition-patterns/metadata.json": "49262ed5cb4186f31ee980cf8d990be0170c51efed4908d0464a1cff9905bd05",
     ".claude/skills/composition-patterns/ORIGEN.md": "90188125d3c89d61339dc88eb7d03b0c682b8c6a5bf6f954b9b647605dd9037e",
@@ -80,6 +84,7 @@
     ".claude/skills/composition-patterns/rules/state-decouple-implementation.md": "76a8c1eb29a70d8996ab3f71260345af2f7bc89deab815a421d6c87c6591a9c3",
     ".claude/skills/composition-patterns/rules/state-lift-state.md": "74c54038a6c554c748fe31cec673b80861b5d920b7553cf78cdf10d18b4b759b",
     ".claude/skills/composition-patterns/SKILL.md": "e38e0eaa609316b10423a9a138ed95e35099accd3f735585295c8a8f165c28a3",
+    ".claude/skills/comprobar/SKILL.md": "afba894f99731acd6d75b89d91eec09e96448ab7eaebcd64e7aa4eb653c8bd6d",
     ".claude/skills/contexto-eficiente/SKILL.md": "c4d0a18f1588c5220431fa2c9a4d837df5bef2b12b0605cd7cfdb3f4dba7867d",
     ".claude/skills/continuidad-proyecto/references/checkpoint-esquema.md": "ce406f520e8b24f30b0f4203ca67a0311ccfa05746991a3ccf4b83ec71d047a8",
     ".claude/skills/continuidad-proyecto/SKILL.md": "3e68f1a556a7b51e98cfafe9058cebba28b8e80f3d9e9f2abcb0c90c430cb902",
@@ -365,7 +370,7 @@
     ".claude/skills/respuestas/SKILL.md": "8264d337672cd64a9584a265b3d6fbb8de22f23a7ba226659556646f2229b1fb",
     ".claude/skills/rls-multiempresa/SKILL.md": "b139c4d750d7233f75c99aa01aa4fa6f47a8d791791860ad38734ac37c3be108",
     ".claude/skills/seguridad-config/SKILL.md": "3025dfdcca44ae1e97375bf9beb186583c8426b2f4b430f1d0bc3cbad726ad71",
-    ".claude/skills/sistema-diseno/SKILL.md": "f6cfa3163a773061f031868061a74dec675632b1dd7a5c2fa676ab4c04aa0cc5",
+    ".claude/skills/sistema-diseno/SKILL.md": "d8581bce51a9cdee56700223c38ca04499e9f6298c5d48836d7debb82e09872a",
     ".claude/skills/supabase-postgres-best-practices/CHANGELOG.md": "751ad110037c85d400018c9894716a04fa46357ff55c22b1169b280752e19e88",
     ".claude/skills/supabase-postgres-best-practices/LICENSE": "b65e575eb4f04a13c187d64e958321298e2ab84d67aa8428819f362056ba292c",
     ".claude/skills/supabase-postgres-best-practices/ORIGEN.md": "7a17aa012140c3b84620b2d9bb5af23a702505b02b3c732af998af349bb3f070",
@@ -434,6 +439,7 @@
     ".claude/skills/test-driven-development/ORIGEN.md": "a62220579ea6aedce9255838af2422330baaf87d98be2ad822d5abd84358746e",
     ".claude/skills/test-driven-development/SKILL.md": "64b03fce4aee5a97a93160cea8111f3ba13a17b7c001db4bd5836d67fd10705d",
     ".claude/skills/test-driven-development/writing-good-tests.md": "51471c853306ff92ca8bb41dcaea05f31c0e46b03651f8f3c99754b7172f4ae1",
+    ".claude/skills/trazar/SKILL.md": "4c6ac139f478deedaf0c55beb67759b6b14070c366283554028d16b7b25e14b2",
     ".claude/skills/ui-ux-pro-max/data/app-interface.csv": "331e7cf2c0b222d80c566c5f255c63cb339f65bfd02e471a720f28e4864a9f08",
     ".claude/skills/ui-ux-pro-max/data/catalog-summary.json": "6638da97231c07fb5cef3cd9d3ce483ca7b2f9748980f8c27490eb03968d8894",
     ".claude/skills/ui-ux-pro-max/data/charts.csv": "4115cf1120680f2cedef0676cb648f30c7ef4699e2a947535d4113e71ed3b12a",
@@ -509,5 +515,5 @@
     ".claude/skills/webapp-testing/SKILL.md": "51b7349e77ec63b7744a6f63647e7566a0b4d2e301121cc10e8c2113af6556a2"
   },
   "source": "DiegoUniline/unilineagents",
-  "lastCheckedRevision": "6bfb0f7fa2a6"
+  "lastCheckedRevision": "c85d57c8821b7e9fed9a2f9e8942bb9a2eaf5460"
 }

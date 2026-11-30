@@ -3,6 +3,8 @@ name: sistema-diseno
 description: Define y aplica el sistema de diseño de un software (colores, tipografía, espaciado, formularios, tablas, botones, mensajes, estados) para que todas las pantallas sean homogéneas. Úsala una vez por sistema antes de diseñar pantallas, y siempre que se construya o revise una pantalla.
 ---
 
+> **Colores:** paleta, tokens claro/oscuro, estados y contraste se resuelven con la skill `color-ux` (`node .claude/skills/color-ux/scripts/colores.cjs generar|revisar`). No elijas colores a ojo.
+
 # Sistema de diseño — todo homologado
 
 ## Relación con la skill maestra UX/UI

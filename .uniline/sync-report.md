@@ -2,19 +2,23 @@
 
 Esta es una propuesta en GitHub; no sustituye validaciones ni autoriza publicar.
 
-- Fuente: `DiegoUniline/unilineagents` revisión `6bfb0f7fa2a6`
-- Archivos nuevos: 1
-- Archivos actualizados automáticamente (sin personalización): 3
-- Ya coincidentes: 484
+- Fuente: `DiegoUniline/unilineagents` revisión `c85d57c8821b7e9fed9a2f9e8942bb9a2eaf5460`
+- Archivos nuevos: 6
+- Archivos actualizados automáticamente (sin personalización): 2
+- Ya coincidentes: 486
 - Archivos diferentes preservados para revisión: 2
 
 ## Archivos agregados
-- `.claude/scripts/mapa.cjs`
+- `.claude/agents/cartografo.md`
+- `.claude/agents/comprobador.md`
+- `.claude/skills/color-ux/SKILL.md`
+- `.claude/skills/color-ux/scripts/colores.cjs`
+- `.claude/skills/comprobar/SKILL.md`
+- `.claude/skills/trazar/SKILL.md`
 
 ## Archivos actualizados
-- `.claude/hooks/memoria.cjs`
-- `.claude/hooks/sesion.cjs`
-- `.claude/skills/memoria-asociativa/SKILL.md`
+- `.claude/scripts/mapa.cjs`
+- `.claude/skills/sistema-diseno/SKILL.md`
 
 ## Conflictos: NO sobrescritos
 - `AGENTS.md` — requiere comparación de cambios locales y upstream
