@@ -574,10 +574,11 @@ export function useRutaVenta(opts?: { onAlmacenMissing?: () => void }) {
   const filteredReemplazoProductos = productos?.filter(p => !searchReemplazo || p.nombre.toLowerCase().includes(searchReemplazo.toLowerCase()) || p.codigo.toLowerCase().includes(searchReemplazo.toLowerCase()));
 
   const getMaxQty = (productoId: string) => {
+    const prod = productos?.find(p => p.id === productoId);
+    // «Vender sin stock» manda también en pedidos con almacén de apartado (igual que en computadora).
+    if (prod?.vender_sin_stock) return Infinity;
     if (apartadoActivoPedido) return Math.max(0, apartadoDisponible.get(productoId) ?? 0);
     if (tipoVenta === 'pedido') return Infinity;
-    const prod = productos?.find(p => p.id === productoId);
-    if (prod?.vender_sin_stock) return Infinity;
     if (useFallbackStock && almacenId) {
       return stockAbordo.get(productoId) ?? 0;
     }
@@ -733,7 +734,7 @@ export function useRutaVenta(opts?: { onAlmacenMissing?: () => void }) {
   const addGranelLine = (p: any, opts: { cantidadBase: number; precioUnitario: number; paquetes: number | null; presentacion: { id: string; nombre: string; factor_base: number } | null }) => {
     const { cantidadBase, precioUnitario, paquetes, presentacion } = opts;
     if (cantidadBase <= 0) return;
-    const noLimit = !apartadoActivoPedido && !!p.vender_sin_stock;
+    const noLimit = !!p.vender_sin_stock;
     const maxQty = noLimit ? Infinity : getMaxQty(p.id);
     if (!noLimit && maxQty <= 0) {
       toast.error('Sin stock disponible');

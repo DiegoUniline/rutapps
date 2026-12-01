@@ -280,20 +280,22 @@ export function StepProductos(props: Props) {
           // para no dejar la lista vacía y confundir al vendedor.
           if (!pedidoAlmacenId) return true;
           const disp = getDispSigned ? getDispSigned(p.id) : getMaxQty(p.id);
-          return stockFilter === 'con' ? disp > 0 : disp <= 0;
+          // «Vender sin stock» cuenta como disponible para levantar el pedido.
+          const conStock = disp > 0 || !!p.vender_sin_stock;
+          return stockFilter === 'con' ? conStock : !conStock;
         }).map(p => {
           const inCart = getItemInCart(p.id);
           const maxQty = getMaxQty(p.id);
           // Show real stock, not Infinity (which appears when vender_sin_stock is enabled)
           const realStock = apartadoActivoPedido && tipoVenta === 'pedido'
-            ? maxQty
+            ? (getDispSigned ? getDispSigned(p.id) : maxQty)
             : tipoVenta === 'venta_directa'
             ? (stockAbordo.get(p.id) ?? 0)
             : (p.cantidad ?? 0);
           const stockLabel = tipoVenta === 'venta_directa'
             ? `${realStock} ${usandoAlmacen ? 'en almacén' : 'a bordo'}`
             : `${realStock} en almacén`;
-          const stockOk = (apartadoActivoPedido && tipoVenta === 'pedido') ? realStock > 0 : (tipoVenta === 'pedido' || realStock > 0 || !!p.vender_sin_stock);
+          const stockOk = (apartadoActivoPedido && tipoVenta === 'pedido') ? (realStock > 0 || !!p.vender_sin_stock) : (tipoVenta === 'pedido' || realStock > 0 || !!p.vender_sin_stock);
           const atMax = inCart && maxQty !== Infinity && inCart.cantidad >= maxQty;
           const isManual = !!inCart?.precio_manual;
           const hasLista = !!inCart?.lista_precio_id;
