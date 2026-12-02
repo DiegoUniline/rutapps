@@ -495,3 +495,10 @@
 - **Total desfasado:** 3,188 productos con total ≠ suma de almacenes; 3,155 son de empresas sin movimientos ni stock por almacén (datos importados: Cuates, La Central, Sabritas, Kosecha…) → **no se tocan** (🧭 criterio: ponerlos en 0 borraría su único dato de existencia). Se recalculan solo los de empresas con stock por almacén y movimientos en 30 días: 26 (Dylan, Global Trade, GAMA, Grupo Imperio).
 - **Ensayo en producción (deshecho):** traspaso −3/+3 → producto NO reescrito; venta −2 → total 132 → 130; 26 recalculados.
 - **Archivos:** `supabase/migrations/20261128010000_d071_stock_total_productos.sql`.
+
+## D-072 — Una factura por cargo de Stripe
+- **Fecha:** 2026-12-02 · **Autor:** Diego León (dueño) · **Estado:** APROBADO («prepara la corrección y ensáyala»). Publicación pendiente de `CONFIRMO`.
+- **Problema (evidencia):** Stripe envía casi a la vez `invoice.paid` e `invoice.payment_succeeded`; `stripe-webhook` revisa «¿ya existe la factura?» y ambos avisos insertan (0.01–10 s de diferencia). Desde el 22-nov: 20 facturas duplicadas por $15,744.39 (cobro a tarjeta único en cada caso). Caso reportado: DISTRIBUIDORA GENESIS EHT0LM2V-0002 $744.49.
+- **Decisión:** respaldo de las 20 filas sobrantes en `facturas_duplicadas_respaldo` (RLS, sin acceso de clientes), se borran (queda la primera registrada) e índice único `facturas_stripe_invoice_id_key`. El segundo insert del mismo cargo falla y el webhook ya lo ignora (no revisa ese error y después actualiza por `stripe_invoice_id`); no cambian funciones. Ninguna sobrante tenía comisión interna, de partner ni reintento.
+- **Ensayo en producción (deshecho):** 487 → 467 facturas; cargos distintos 408 → 408; 20 respaldadas por $15,744.39; 0 duplicados; Genesis 1 fila; un aviso repetido es rechazado.
+- **Archivos:** `supabase/migrations/20261202010000_d072_facturas_stripe_unica.sql`.
