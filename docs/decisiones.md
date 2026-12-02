@@ -498,7 +498,7 @@
 - **Archivos:** `supabase/migrations/20261128010000_d071_stock_total_productos.sql`.
 
 ## D-072 — Una factura por cargo de Stripe
-- **Fecha:** 2026-12-02 · **Autor:** Diego León (dueño) · **Estado:** APROBADO («prepara la corrección y ensáyala»). Publicación pendiente de `CONFIRMO`.
+- **Fecha:** 2026-12-02 · **Autor:** Diego León (dueño) · **Estado:** APROBADO («prepara la corrección y ensáyala»). **Aplicada 2026-12-02** (`CONFIRMO aplicar D-072 facturas duplicadas`): 467 facturas, 408 cargos, 0 duplicados, respaldo 20 / $15,744.39.
 - **Problema (evidencia):** Stripe envía casi a la vez `invoice.paid` e `invoice.payment_succeeded`; `stripe-webhook` revisa «¿ya existe la factura?» y ambos avisos insertan (0.01–10 s de diferencia). Desde el 22-nov: 20 facturas duplicadas por $15,744.39 (cobro a tarjeta único en cada caso). Caso reportado: DISTRIBUIDORA GENESIS EHT0LM2V-0002 $744.49.
 - **Decisión:** respaldo de las 20 filas sobrantes en `facturas_duplicadas_respaldo` (RLS, sin acceso de clientes), se borran (queda la primera registrada) e índice único `facturas_stripe_invoice_id_key`. El segundo insert del mismo cargo falla y el webhook ya lo ignora (no revisa ese error y después actualiza por `stripe_invoice_id`); no cambian funciones. Ninguna sobrante tenía comisión interna, de partner ni reintento.
 - **Ensayo en producción (deshecho):** 487 → 467 facturas; cargos distintos 408 → 408; 20 respaldadas por $15,744.39; 0 duplicados; Genesis 1 fila; un aviso repetido es rechazado.
