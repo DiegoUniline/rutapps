@@ -501,13 +501,15 @@ export default function DemandaPage() {
       type RespSurtir = { resultado: 'completo' | 'parcial' | 'sin_stock' | 'sin_pendiente' | 'error'; entrega_id?: string; folio?: string; faltantes: { producto_id: string; faltante: number }[] };
       const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 
-      // Una llamada por grupo de hasta 25 pedidos (surtir_pedidos_disponible): la BD confirma el
+      // Una llamada por grupo de hasta 5 pedidos (surtir_pedidos_disponible): la BD confirma el
       // borrador, crea/reusa la entrega, surte lo que haya y (si hay repartidor) la deja cargada.
       // Cada pedido se guarda completo o no se modifica; un error no detiene a los demás.
+      // 2026-12-02: con 25 por llamada (~0.2–0.8 s por pedido) se pasaba del límite de 8 s de la BD
+      // («canceling statement due to statement timeout») y fallaba el grupo entero (Tampico, Sergio Bautista).
       const fully: any[] = [], partial: any[] = [], none: any[] = [], errors: any[] = [];
       const pedidos = [...selectedPedidos];
       const porId = new Map(pedidos.map(p => [p.id, p]));
-      const LOTE = 25;
+      const LOTE = 5;
       setSurtirProgreso({ hecho: 0, total: pedidos.length });
       for (let i = 0; i < pedidos.length; i += LOTE) {
         const grupo = pedidos.slice(i, i + LOTE);
