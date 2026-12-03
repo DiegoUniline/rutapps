@@ -194,15 +194,16 @@ export default function AlmacenesPage() {
             {displayItems.map(item => {
               const tipo = (item as any).tipo ?? 'almacen';
               const activo = item.activo !== false;
+              const esMerma = !!(item as any).es_merma;
               return (
                 <ListaTarjetaMovil
                   key={item.id}
                   titulo={item.nombre}
                   className={!activo ? 'opacity-60' : undefined}
-                  pildora={tipo === 'ruta' ? 'Ruta' : 'Almacén'}
+                  pildora={esMerma ? 'Mermas' : tipo === 'ruta' ? 'Ruta' : 'Almacén'}
                   tono={tipo === 'ruta' ? 'aviso' : 'primario'}
                   acciones={[
-                    { key: 'renombrar', label: 'Renombrar', icon: Pencil, onClick: () => setRenombrar({ id: item.id, actual: item.nombre ?? '', nombre: item.nombre ?? '' }) },
+                    ...(esMerma ? [] : [{ key: 'renombrar', label: 'Renombrar', icon: Pencil, onClick: () => setRenombrar({ id: item.id, actual: item.nombre ?? '', nombre: item.nombre ?? '' }) }]),
                     { key: 'tipo', label: tipo === 'ruta' ? 'Cambiar a almacén' : 'Cambiar a ruta', icon: tipo === 'ruta' ? Warehouse : Truck, onClick: () => handleTipoToggle(item.id, tipo) },
                     activo
                       ? { key: 'baja', label: 'Dar de baja', icon: ToggleLeft, destructiva: true, separar: true, onClick: () => handleToggleActivo(item.id, true) }
@@ -244,7 +245,15 @@ export default function AlmacenesPage() {
               {displayItems.map(item => (
                 <tr key={item.id} className={cn("border-b border-table-border last:border-0 hover:bg-table-hover transition-colors group", item.activo === false && "opacity-60")}>
                   <td className="py-0.5 px-3">
-                    <InlineEditCell value={item.nombre} type="text" onSave={val => handleInlineSave(item.id, 'nombre', val)} required />
+                    {(item as any).es_merma ? (
+                      // El almacén de Mermas no se renombra (la BD también lo bloquea).
+                      <span className="inline-flex items-center gap-2 py-1">
+                        {item.nombre}
+                        <Badge variant="outline" className="text-muted-foreground">Mermas · no se renombra</Badge>
+                      </span>
+                    ) : (
+                      <InlineEditCell value={item.nombre} type="text" onSave={val => handleInlineSave(item.id, 'nombre', val)} required />
+                    )}
                   </td>
                   <td className="py-1.5 px-3 text-center">
                     <button
