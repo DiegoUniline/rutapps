@@ -11,6 +11,7 @@ import {
   cumpleFiltroRapido,
   etiquetaLicencia,
   motivoTarea,
+  agruparPorEmpresa,
   valorOrdenTarea,
   telefonoInternacional,
   type TareaCrm,
@@ -100,5 +101,14 @@ describe('crmTareas', () => {
     expect(etiquetaLicencia({ ...base, pagos: 2, suscripcion_estado: 'past_due' }, ahora).tono).toBe('alerta');
     expect(motivoTarea({ ...base, regla_clave: 'demo_sin_productos' }, ahora)).toContain('0 productos');
     expect(motivoTarea({ ...base, regla_clave: 'demo_por_cobrar', demo_fin: '2026-11-24T15:00:00Z' }, ahora)).toContain('venció hace 10 d');
+  });
+
+  it('una fila por empresa', () => {
+    const otra = { ...base, id: '2', regla_clave: 'demo_rescate', prioridad: 75 };
+    const otraEmpresa = { ...base, id: '3', empresa_id: 'e2' };
+    const filas = agruparPorEmpresa([otra, base, otraEmpresa]);
+    expect(filas).toHaveLength(2);
+    expect(filas[0].principal.id).toBe('1');
+    expect(filas[0].todas.map(t => t.id)).toEqual(['2', '1']);
   });
 });
