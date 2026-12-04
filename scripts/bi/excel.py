@@ -114,7 +114,7 @@ defs = pd.DataFrame([
 sheets = [('Indicadores generales', ind), ('Embudo', emb), ('Demos activadas', demos), ('Demos abandonadas', aband), ('Nunca registraron info', sininfo),
           ('Clientes activos', activos), ('Licencias', lic), ('Renovaciones', renov), ('Bajas', bajas), ('Clientes en riesgo', riesgo),
           ('Próximos vencimientos', venc), ('Cohortes de retención', coh), ('Cohortes de demos', cd), ('Comparaciones históricas', cmp), ('Serie mensual', H),
-          ('Adopción por módulo', T['ADOP']), ('Plan de acción', plan), ('Definiciones y metodología', defs)]
+          ('Adopción por módulo', T['ADOP']), ('Plan de acción', plan), ('Diagnóstico', pd.DataFrame(N['diagnostico'], columns=['Pregunta', 'Respuesta'])), ('Semáforo', pd.DataFrame(N['scorecard'], columns=['Área', 'Estado', 'Evidencia'])), ('Definiciones y metodología', defs)]
 with pd.ExcelWriter(XLSX, engine='openpyxl') as w:
     for name, df in sheets:
         df.to_excel(w, sheet_name=name[:31], index=False)

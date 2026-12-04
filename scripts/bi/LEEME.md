@@ -9,7 +9,7 @@ Ejecución mensual: día 5, 9:00 America/Mexico_City. Analiza el mes anterior co
    `q_mau.sql`, `q_cobros.sql`, `q_usuarios.sql` (salidas cortas: copiar tal cual a raw/mau.txt, raw/cobros.txt, raw/usuarios.txt).
    Para las grandes: `python3 -I extraer.py <json> raw/empresas.txt|mensual.txt|diario.txt <clave>` (clave = nombre de la columna: string_agg o datos).
 3. `python3 -I metricas.py RAW OUT <fecha de hoy>` → OUT/metricas.json y tablas.pkl.
-4. Escribir OUT/narrativa.json (mismo esquema que el mes anterior) con base SOLO en metricas.json y tablas; verificar cada número citado;
+4. Escribir OUT/narrativa.json (mismo esquema que el mes anterior, incluidos `scorecard`, `oportunidades_mrr` y `titulos`; el informe es VISUAL: títulos-conclusión cortos, el texto largo solo va al Excel) con base SOLO en metricas.json y tablas; verificar cada número citado;
    comparar contra el plan del informe anterior (narrativa.json del mes previo en OneDrive «Informes BI Uniline») en `seguimiento_anterior`.
 5. `python3 -I excel.py OUT "Informe BI RutApp - <Mes Año>.xlsx"`; `python3 -I presentacion.py OUT "….pptx"`; `soffice --headless --convert-to pdf ….pptx`.
    Revisar el PDF como imágenes antes de enviar.
