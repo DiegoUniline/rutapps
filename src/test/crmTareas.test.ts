@@ -6,6 +6,8 @@ import {
   filtrarTareas,
   nivelPrioridad,
   rellenarPlantilla,
+  diasDesde,
+  valorOrdenTarea,
   telefonoInternacional,
   type TareaCrm,
 } from '@/lib/crmTareas';
@@ -18,6 +20,8 @@ const base: TareaCrm = {
   resultado: null, nota_cierre: null, cerrada_at: null, created_at: '2026-12-04T15:00:00Z',
   responsable_id: null, responsable_nombre: null, empresa_nombre: 'Abarrotes Luna', telefono: '33 1234 5678',
   lada: '52', email: null, licencia: null, ultima_actividad: null,
+  empresa_alta: '2026-12-01T15:00:00Z', suscripcion_estado: 'trial', demo_fin: '2026-12-08T15:00:00Z', periodo_fin: null,
+  acceso_bloqueado: false, ultimo_acceso: null, usuarios: 1, productos: 0, clientes: 0, ventas_30d: 0, ultima_venta: null, pagos: 0,
 };
 
 describe('crmTareas', () => {
@@ -55,5 +59,14 @@ describe('crmTareas', () => {
     expect(filtrarTareas([base, otra], { responsable: 'sin', regla: 'todas', texto: '' })).toHaveLength(1);
     expect(filtrarTareas([base, otra], { responsable: 'todos', regla: 'manual', texto: '' })[0].id).toBe('2');
     expect(filtrarTareas([base, otra], { responsable: 'todos', regla: 'todas', texto: 'luna' })[0].id).toBe('1');
+  });
+
+  it('días desde y valores de orden', () => {
+    expect(diasDesde('2026-12-01T15:00:00Z', ahora)).toBe(3);
+    expect(diasDesde(null, ahora)).toBeNull();
+    expect(valorOrdenTarea(base, 'empresa')).toBe('abarrotes luna');
+    expect(valorOrdenTarea(base, 'productos')).toBe(0);
+    expect(valorOrdenTarea(base, 'ultimo_acceso')).toBeNull();
+    expect(valorOrdenTarea({ ...base, regla_clave: null }, 'tipo')).toBe('manual');
   });
 });

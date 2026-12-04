@@ -16,9 +16,10 @@ import {
   RefreshCw, Search, UserX, XCircle, Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SortableTh, useSortableTable } from '@/hooks/useSortableTable';
 import {
   RESULTADOS_CIERRE, RESULTADOS_CONTACTO, enlaceWhatsApp, etiquetaVencimiento, fechaReprogramar, filtrarTareas,
-  nivelPrioridad, rellenarPlantilla, telefonoInternacional,
+  nivelPrioridad, rellenarPlantilla, telefonoInternacional, diasDesde, valorOrdenTarea, SUSCRIPCION_LABEL,
   type CanalContacto, type PanelTareas, type ReglaCrm, type TareaCrm,
 } from '@/lib/crmTareas';
 
@@ -55,7 +56,18 @@ function Kpi({ label, value, tone, icon: Icon }: { label: string; value: number;
   );
 }
 
-function TareaCard({
+const fecha = (v: string | null, conHora = false) => {
+  if (!v) return '—';
+  const d = new Date(v);
+  return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: '2-digit' })
+    + (conHora ? ` ${d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : '');
+};
+
+function Num({ n, alerta }: { n: number; alerta?: boolean }) {
+  return <span className={cn('font-semibold', alerta && n === 0 && 'text-red-600')}>{n}</span>;
+}
+
+function TareaFila({
   tarea, regla, responsables, onAccion, onAsignar, onContactoDirecto,
 }: {
   tarea: TareaCrm;
@@ -74,92 +86,149 @@ function TareaCard({
   const wa = enlaceWhatsApp(tarea.telefono, tarea.lada, mensajeWa);
   const tel = telefonoInternacional(tarea.telefono, tarea.lada);
   const guion = rellenarPlantilla(regla?.guion ?? null, datos);
+  const diasAlta = diasDesde(tarea.empresa_alta) ?? 0;
+  const diasAcceso = diasDesde(tarea.ultimo_acceso);
+  const diasDemo = tarea.demo_fin ? -(diasDesde(tarea.demo_fin) ?? 0) : null;
+  const esDemo = tarea.pagos === 0;
 
   return (
-    <Card className={cn('border-l-4', !pendiente ? 'border-l-slate-300 opacity-80'
-      : venc.vencida ? 'border-l-red-500' : nivel === 'urgente' ? 'border-l-amber-500' : 'border-l-primary/40')}>
-      <CardContent className="p-3 sm:p-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-          <button className="flex-1 min-w-0 text-left" onClick={() => setAbierta(v => !v)}>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={cn('h-2 w-2 rounded-full shrink-0',
-                nivel === 'urgente' ? 'bg-red-500' : nivel === 'alta' ? 'bg-amber-500' : 'bg-slate-300')} />
-              <span className="font-bold truncate">{tarea.empresa_nombre}</span>
-              <Badge variant="outline" className="text-[10px]">{regla?.nombre ?? (tarea.origen === 'manual' ? 'Manual' : tarea.regla_clave)}</Badge>
-              {tarea.intentos > 0 && <span className="text-[10px] text-muted-foreground">{tarea.intentos} intento(s)</span>}
-              <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', abierta && 'rotate-180')} />
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground truncate">
-              {tarea.telefono || 'Sin teléfono'} · {tarea.email || 'sin correo'}
-              {tarea.ultima_actividad && ` · Último: ${tarea.ultima_actividad.resultado || tarea.ultima_actividad.tipo}`}
-            </p>
+    <>
+      <tr className={cn('border-t border-border hover:bg-primary/[0.035]', pendiente && venc.vencida && 'bg-red-500/[0.04]')}>
+        <td className="px-3 py-2">
+          <span title={`Prioridad ${tarea.prioridad}`} className={cn('inline-block h-2.5 w-2.5 rounded-full',
+            nivel === 'urgente' ? 'bg-red-500' : nivel === 'alta' ? 'bg-amber-500' : 'bg-slate-300')} />
+        </td>
+        <td className="px-3 py-2">
+          <button className="text-left font-bold hover:text-primary hover:underline" onClick={() => setAbierta(v => !v)}>
+            {tarea.empresa_nombre}
+            <ChevronDown className={cn('inline ml-1 h-3 w-3 text-muted-foreground transition-transform', abierta && 'rotate-180')} />
           </button>
+          <p className="text-[10px] text-muted-foreground">{tarea.telefono || 'Sin teléfono'}</p>
+        </td>
+        <td className="px-3 py-2">
+          <p className="font-medium">{regla?.nombre ?? (tarea.origen === 'manual' ? tarea.titulo : tarea.regla_clave)}</p>
+          {tarea.intentos > 0 && <p className="text-[10px] text-muted-foreground">{tarea.intentos} intento(s)</p>}
+        </td>
+        <td className="px-3 py-2 whitespace-nowrap">{fecha(tarea.empresa_alta)}<p className="text-[10px] text-muted-foreground">hace {diasAlta} d</p></td>
+        <td className="px-3 py-2 whitespace-nowrap">
+          <Badge variant="outline" className={cn('text-[10px]', !esDemo && 'border-emerald-500/50 text-emerald-700',
+            ['past_due', 'pendiente_pago', 'suspended'].includes(tarea.suscripcion_estado) && 'border-red-500/50 text-red-600')}>
+            {esDemo && tarea.suscripcion_estado === 'trial' ? 'Demo' : SUSCRIPCION_LABEL[tarea.suscripcion_estado] ?? tarea.suscripcion_estado}
+          </Badge>
+          <p className="text-[10px] text-muted-foreground">{tarea.pagos} pago(s){tarea.licencia ? ` · ${tarea.licencia}` : ''}</p>
+        </td>
+        <td className="px-3 py-2 whitespace-nowrap">
+          {tarea.demo_fin ? fecha(tarea.demo_fin) : '—'}
+          {diasDemo != null && esDemo && <p className={cn('text-[10px]', diasDemo < 0 ? 'text-red-600' : 'text-muted-foreground')}>{diasDemo < 0 ? `venció hace ${-diasDemo} d` : `faltan ${diasDemo} d`}</p>}
+        </td>
+        <td className="px-3 py-2 whitespace-nowrap">
+          {diasAcceso == null ? <span className="font-semibold text-red-600">Nunca</span> : <span className={cn(diasAcceso >= 3 && 'text-amber-600 font-semibold')}>hace {diasAcceso} d</span>}
+        </td>
+        <td className="px-3 py-2 text-center"><Num n={tarea.productos} alerta /></td>
+        <td className="px-3 py-2 text-center"><Num n={tarea.clientes} alerta /></td>
+        <td className="px-3 py-2 text-center"><Num n={tarea.ventas_30d} alerta /><p className="text-[10px] text-muted-foreground">{tarea.ultima_venta ? fecha(tarea.ultima_venta) : 'sin ventas'}</p></td>
+        <td className="px-3 py-2 whitespace-nowrap">
+          {pendiente
+            ? <span className={cn('font-semibold', venc.vencida ? 'text-red-600' : 'text-muted-foreground')}>{venc.texto}</span>
+            : <Badge variant="secondary" className="text-[10px]">{ESTADO_LABEL[tarea.estado]}</Badge>}
+          <p className="text-[10px] text-muted-foreground">{fecha(pendiente ? tarea.vence_at : tarea.cerrada_at, true)}</p>
+        </td>
+        <td className="px-3 py-2">
+          {pendiente ? (
+            <Select value={tarea.responsable_id ?? 'sin'} onValueChange={v => onAsignar(tarea, v === 'sin' ? null : v)}>
+              <SelectTrigger className={cn('h-8 w-[130px] text-xs', !tarea.responsable_id && 'text-red-600 font-semibold')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sin">Sin asignar</SelectItem>
+                {responsables.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          ) : (
+            <span className="text-xs">{tarea.responsable_nombre ?? '—'}<p className="text-[10px] text-muted-foreground">{tarea.resultado ?? tarea.nota_cierre ?? ''}</p></span>
+          )}
+        </td>
+        <td className="px-3 py-2">
+          {pendiente && (
+            <div className="flex items-center justify-end gap-1">
+              {tel && <Button asChild size="icon" variant="ghost" className="h-8 w-8" title="Llamar"><a href={`tel:+${tel}`} onClick={() => onContactoDirecto(tarea, 'llamada')}><Phone className="h-4 w-4" /></a></Button>}
+              {wa && <Button asChild size="icon" variant="ghost" className="h-8 w-8 text-emerald-700" title="WhatsApp"><a href={wa} target="_blank" rel="noreferrer" onClick={() => onContactoDirecto(tarea, 'whatsapp')}><MessageCircle className="h-4 w-4" /></a></Button>}
+              <Button size="sm" className="h-8" onClick={() => onAccion({ tipo: 'hecha', tarea })}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Hecho</Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8" title="Reprogramar" onClick={() => onAccion({ tipo: 'reprogramar', tarea })}><AlarmClock className="h-4 w-4" /></Button>
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" title="Cancelar" onClick={() => onAccion({ tipo: 'cancelar', tarea })}><XCircle className="h-4 w-4" /></Button>
+            </div>
+          )}
+        </td>
+      </tr>
+      {abierta && (
+        <tr className="bg-muted/30">
+          <td />
+          <td colSpan={13} className="px-3 py-3">
+            <div className="grid gap-4 md:grid-cols-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Guion</p>
+                <p className="mt-1 whitespace-pre-line text-sm">{guion || tarea.detalle || 'Sin guion'}</p>
+              </div>
+              <div>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Mensaje de WhatsApp</p>
+                <p className="mt-1 whitespace-pre-line text-sm">{mensajeWa || '—'}</p>
+              </div>
+              <div className="text-xs space-y-1">
+                <p><b>Correo:</b> {tarea.email || '—'}</p>
+                <p><b>Usuarios:</b> {tarea.usuarios}</p>
+                <p><b>Periodo pagado hasta:</b> {fecha(tarea.periodo_fin)}</p>
+                {tarea.detalle && <p><b>Detalle:</b> {tarea.detalle}</p>}
+                {tarea.ultima_actividad && <p><b>Último:</b> {tarea.ultima_actividad.resultado || tarea.ultima_actividad.tipo} · {fecha(tarea.ultima_actividad.created_at, true)}</p>}
+                {pendiente && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onAccion({ tipo: 'contacto', tarea, canal: 'llamada' })}><Phone className="h-3 w-3 mr-1" />Registrar intento</Button>
+                    {tarea.email && <Button asChild size="sm" variant="outline" className="h-7 text-xs"><a href={`mailto:${tarea.email}`} onClick={() => onContactoDirecto(tarea, 'correo')}><Mail className="h-3 w-3 mr-1" />Correo</a></Button>}
+                  </div>
+                )}
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {pendiente ? (
-              <span className={cn('text-xs font-semibold whitespace-nowrap', venc.vencida ? 'text-red-600' : 'text-muted-foreground')}>
-                <Clock className="inline h-3 w-3 mr-1" />{venc.texto}
-              </span>
-            ) : (
-              <Badge variant="secondary" className="text-[10px]">{ESTADO_LABEL[tarea.estado]}{tarea.resultado ? ` · ${tarea.resultado}` : ''}</Badge>
-            )}
-            {pendiente && (
-              <Select value={tarea.responsable_id ?? 'sin'} onValueChange={v => onAsignar(tarea, v === 'sin' ? null : v)}>
-                <SelectTrigger className={cn('h-8 w-[140px] text-xs', !tarea.responsable_id && 'text-red-600 font-semibold')}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sin">Sin asignar</SelectItem>
-                  {responsables.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            )}
-            {pendiente && tel && (
-              <Button asChild size="sm" variant="outline" className="h-8">
-                <a href={`tel:+${tel}`} onClick={() => onContactoDirecto(tarea, 'llamada')}><Phone className="h-3.5 w-3.5 mr-1" />Llamar</a>
-              </Button>
-            )}
-            {pendiente && wa && (
-              <Button asChild size="sm" variant="outline" className="h-8 text-emerald-700">
-                <a href={wa} target="_blank" rel="noreferrer" onClick={() => onContactoDirecto(tarea, 'whatsapp')}><MessageCircle className="h-3.5 w-3.5 mr-1" />WhatsApp</a>
-              </Button>
-            )}
-            {pendiente && (
-              <>
-                <Button size="sm" className="h-8" onClick={() => onAccion({ tipo: 'hecha', tarea })}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Hecho</Button>
-                <Button size="sm" variant="ghost" className="h-8" title="Reprogramar" onClick={() => onAccion({ tipo: 'reprogramar', tarea })}><AlarmClock className="h-4 w-4" /></Button>
-                <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" title="Cancelar" onClick={() => onAccion({ tipo: 'cancelar', tarea })}><XCircle className="h-4 w-4" /></Button>
-              </>
-            )}
-          </div>
+function TablaTareas({ tareas, ...rest }: Omit<Parameters<typeof TareaFila>[0], 'tarea' | 'regla'> & {
+  tareas: TareaCrm[]; reglasPorClave: Map<string, ReglaCrm>;
+}) {
+  const { reglasPorClave, ...filaProps } = rest;
+  const { sorted, sort, toggle } = useSortableTable(tareas, valorOrdenTarea, undefined, 'mi-dia-tareas');
+  const th = (key: string, label: string, align: 'left' | 'center' = 'left') => (
+    <SortableTh sortKey={key} sort={sort} onToggle={toggle} align={align} className={cn('px-3 py-2.5', align === 'center' ? 'text-center' : 'text-left')}>{label}</SortableTh>
+  );
+  return (
+    <Card className="overflow-hidden">
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1500px] text-xs">
+            <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
+              <tr className="text-muted-foreground">
+                {th('prioridad', '!', 'center')}
+                {th('empresa', 'Empresa')}
+                {th('tipo', 'Tarea')}
+                {th('alta', 'Alta')}
+                {th('licencia', 'Licencia')}
+                {th('demo_fin', 'Fin de demo')}
+                {th('ultimo_acceso', 'Último acceso')}
+                {th('productos', 'Productos', 'center')}
+                {th('clientes', 'Clientes', 'center')}
+                {th('ventas_30d', 'Ventas 30 d', 'center')}
+                {th('vence', 'Vence')}
+                {th('responsable', 'Responsable')}
+                <th className="px-3 py-2.5 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sorted.map(t => (
+                <TareaFila key={t.id} tarea={t} regla={t.regla_clave ? reglasPorClave.get(t.regla_clave) : undefined} {...filaProps} />
+              ))}
+            </tbody>
+          </table>
         </div>
-
-        {abierta && (
-          <div className="mt-3 grid gap-3 border-t border-border pt-3 md:grid-cols-2">
-            <div>
-              <p className="text-[10px] font-bold uppercase text-muted-foreground">Guion</p>
-              <p className="mt-1 whitespace-pre-line text-sm">{guion || tarea.detalle || 'Sin guion'}</p>
-              {tarea.detalle && guion && <p className="mt-2 text-xs text-muted-foreground">{tarea.detalle}</p>}
-            </div>
-            <div>
-              <p className="text-[10px] font-bold uppercase text-muted-foreground">Mensaje de WhatsApp</p>
-              <p className="mt-1 whitespace-pre-line text-sm">{mensajeWa || '—'}</p>
-              {pendiente && (
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onAccion({ tipo: 'contacto', tarea, canal: 'llamada' })}>
-                    <Phone className="h-3 w-3 mr-1" />Registrar intento
-                  </Button>
-                  {tarea.email && (
-                    <Button asChild size="sm" variant="outline" className="h-7 text-xs">
-                      <a href={`mailto:${tarea.email}`} onClick={() => onContactoDirecto(tarea, 'correo')}><Mail className="h-3 w-3 mr-1" />Correo</a>
-                    </Button>
-                  )}
-                </div>
-              )}
-              {!pendiente && tarea.nota_cierre && <p className="mt-2 text-xs text-muted-foreground">Nota: {tarea.nota_cierre}</p>}
-            </div>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
@@ -457,7 +526,7 @@ export default function AdminTareasTab() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-black flex items-center gap-2"><ClipboardList className="h-5 w-5 text-primary" />Mi día</h2>
-          <p className="text-xs text-muted-foreground">A quién llamar primero. Las tareas se crean solas con cada demo, pago, rechazo o cancelación.</p>
+          <p className="text-xs text-muted-foreground">A quién llamar primero. Clic en la empresa para ver guion y mensaje; clic en un encabezado para ordenar.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setNueva(true)}><Plus className="h-4 w-4 mr-1" />Nueva tarea</Button>
@@ -517,12 +586,8 @@ export default function AdminTareasTab() {
                 {v === 'pendiente' ? 'Sin tareas pendientes. Usa «Generar ahora» para revisar las reglas.' : 'Sin tareas cerradas en 30 días.'}
               </CardContent></Card>
             ) : (
-              <div className="space-y-2">
-                {visibles.map(t => (
-                  <TareaCard key={t.id} tarea={t} regla={t.regla_clave ? reglasPorClave.get(t.regla_clave) : undefined}
-                    responsables={panel?.responsables ?? []} onAccion={setAccion} onAsignar={asignar} onContactoDirecto={contactoDirecto} />
-                ))}
-              </div>
+              <TablaTareas tareas={visibles} reglasPorClave={reglasPorClave} responsables={panel?.responsables ?? []}
+                onAccion={setAccion} onAsignar={asignar} onContactoDirecto={contactoDirecto} />
             )}
           </TabsContent>
         ))}
