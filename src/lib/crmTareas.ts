@@ -37,6 +37,18 @@ export interface TareaCrm {
   lada: string | null;
   email: string | null;
   licencia: string | null;
+  empresa_alta: string;
+  suscripcion_estado: string;
+  demo_fin: string | null;
+  periodo_fin: string | null;
+  acceso_bloqueado: boolean;
+  ultimo_acceso: string | null;
+  usuarios: number;
+  productos: number;
+  clientes: number;
+  ventas_30d: number;
+  ultima_venta: string | null;
+  pagos: number;
   ultima_actividad: { tipo: string; resultado: string | null; nota: string | null; created_at: string } | null;
 }
 
@@ -118,4 +130,34 @@ export function filtrarTareas(
     && (f.regla === 'todas' || (f.regla === 'manual' ? !t.regla_clave : t.regla_clave === f.regla))
     && (!q || t.titulo.toLowerCase().includes(q) || t.empresa_nombre.toLowerCase().includes(q) || (t.telefono ?? '').includes(q)),
   );
+}
+
+export const SUSCRIPCION_LABEL: Record<string, string> = {
+  trial: 'Demo', active: 'Activa', past_due: 'Pago vencido', pendiente_pago: 'Pago pendiente',
+  suspended: 'Suspendida', cancelled: 'Cancelada', pending_payment_method: 'Sin tarjeta', sin_suscripcion: 'Sin suscripción',
+};
+
+/** Días completos entre una fecha y ahora (positivo = pasado). null si no hay fecha. */
+export function diasDesde(fecha: string | null, ahora: Date = new Date()): number | null {
+  if (!fecha) return null;
+  return Math.floor((ahora.getTime() - new Date(fecha).getTime()) / 86400000);
+}
+
+/** Valor para ordenar cada columna de la tabla de «Mi día». */
+export function valorOrdenTarea(t: TareaCrm, key: string): string | number | null {
+  switch (key) {
+    case 'empresa': return t.empresa_nombre.toLowerCase();
+    case 'tipo': return t.regla_clave ?? 'manual';
+    case 'alta': return new Date(t.empresa_alta).getTime();
+    case 'licencia': return t.suscripcion_estado;
+    case 'demo_fin': return t.demo_fin ? new Date(t.demo_fin).getTime() : null;
+    case 'ultimo_acceso': return t.ultimo_acceso ? new Date(t.ultimo_acceso).getTime() : null;
+    case 'vence': return new Date(t.vence_at).getTime();
+    case 'responsable': return (t.responsable_nombre ?? '').toLowerCase();
+    case 'cerrada': return t.cerrada_at ? new Date(t.cerrada_at).getTime() : null;
+    default: {
+      const v = (t as unknown as Record<string, unknown>)[key];
+      return typeof v === 'number' || typeof v === 'string' ? v : null;
+    }
+  }
 }
