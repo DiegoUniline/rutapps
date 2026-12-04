@@ -7,6 +7,10 @@ import {
   nivelPrioridad,
   rellenarPlantilla,
   diasDesde,
+  grupoTarea,
+  cumpleFiltroRapido,
+  etiquetaLicencia,
+  motivoTarea,
   valorOrdenTarea,
   telefonoInternacional,
   type TareaCrm,
@@ -68,5 +72,33 @@ describe('crmTareas', () => {
     expect(valorOrdenTarea(base, 'productos')).toBe(0);
     expect(valorOrdenTarea(base, 'ultimo_acceso')).toBeNull();
     expect(valorOrdenTarea({ ...base, regla_clave: null }, 'tipo')).toBe('manual');
+  });
+
+  it('grupos', () => {
+    expect(grupoTarea({ ...base, regla_clave: 'demo_nueva' }, ahora)).toBe('nuevas');
+    expect(grupoTarea({ ...base, regla_clave: 'demo_sin_productos', empresa_alta: '2026-12-02T15:00:00Z' }, ahora)).toBe('nuevas');
+    expect(grupoTarea({ ...base, regla_clave: 'demo_sin_productos', empresa_alta: '2026-11-01T15:00:00Z' }, ahora)).toBe('sin_usar');
+    expect(grupoTarea({ ...base, regla_clave: 'demo_por_cobrar' }, ahora)).toBe('por_cobrar');
+    expect(grupoTarea({ ...base, regla_clave: 'pago_dia7' }, ahora)).toBe('pagaron');
+    expect(grupoTarea({ ...base, regla_clave: 'tarjeta_rechazada' }, ahora)).toBe('rechazado');
+    expect(grupoTarea({ ...base, regla_clave: 'cancelacion' }, ahora)).toBe('riesgo');
+    expect(grupoTarea({ ...base, regla_clave: null }, ahora)).toBe('otras');
+  });
+
+  it('filtros rápidos', () => {
+    expect(cumpleFiltroRapido(base, 'nunca_vendio')).toBe(true);
+    expect(cumpleFiltroRapido({ ...base, ultima_venta: '2026-12-01T00:00:00Z' }, 'nunca_vendio')).toBe(false);
+    expect(cumpleFiltroRapido(base, 'sin_productos')).toBe(true);
+    expect(cumpleFiltroRapido(base, 'nunca_entro')).toBe(true);
+    expect(cumpleFiltroRapido({ ...base, responsable_id: 'p1' }, 'mias', 'p1')).toBe(true);
+    expect(cumpleFiltroRapido(base, 'mias', null)).toBe(false);
+  });
+
+  it('licencia y motivo', () => {
+    expect(etiquetaLicencia(base, ahora)).toEqual({ texto: 'Demo · 4 d', tono: 'demo' });
+    expect(etiquetaLicencia({ ...base, demo_fin: '2026-11-24T15:00:00Z' }, ahora).texto).toBe('Demo vencida hace 10 d');
+    expect(etiquetaLicencia({ ...base, pagos: 2, suscripcion_estado: 'past_due' }, ahora).tono).toBe('alerta');
+    expect(motivoTarea({ ...base, regla_clave: 'demo_sin_productos' }, ahora)).toContain('0 productos');
+    expect(motivoTarea({ ...base, regla_clave: 'demo_por_cobrar', demo_fin: '2026-11-24T15:00:00Z' }, ahora)).toContain('venció hace 10 d');
   });
 });

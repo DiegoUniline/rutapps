@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -7,64 +8,63 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import {
-  AlarmClock, CheckCircle2, ChevronDown, ClipboardList, Clock, Loader2, Mail, MessageCircle, Phone, Plus,
-  RefreshCw, Search, UserX, XCircle, Zap,
+  AlarmClock, CheckCircle2, ChevronDown, ClipboardList, Loader2, Mail, MessageCircle, Phone, Plus,
+  RefreshCw, Search, Settings2, XCircle, Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { SortableTh, useSortableTable } from '@/hooks/useSortableTable';
 import {
-  RESULTADOS_CIERRE, RESULTADOS_CONTACTO, enlaceWhatsApp, etiquetaVencimiento, fechaReprogramar, filtrarTareas,
-  nivelPrioridad, rellenarPlantilla, telefonoInternacional, diasDesde, valorOrdenTarea, SUSCRIPCION_LABEL,
-  type CanalContacto, type PanelTareas, type ReglaCrm, type TareaCrm,
+  FILTROS_RAPIDOS, GRUPOS, RESULTADOS_CIERRE, RESULTADOS_CONTACTO, cumpleFiltroRapido, diasDesde, enlaceWhatsApp,
+  etiquetaLicencia, etiquetaVencimiento, fechaReprogramar, filtrarTareas, grupoTarea, motivoTarea, rellenarPlantilla,
+  telefonoInternacional, valorOrdenTarea,
+  type CanalContacto, type FiltroRapido, type GrupoTarea, type PanelTareas, type ReglaCrm, type TareaCrm,
 } from '@/lib/crmTareas';
 
 /**
- * D-073 · «Mi día»: tareas comerciales automáticas y manuales del Panel Master.
- * Las reglas (crm_reglas) generan tareas cada 5 min (cron) o con «Generar ahora».
- * Toda escritura pasa por RPC que validan super admin en la BD.
+ * D-073 · «Mi día» (mockup aprobado 2026-12-04): grupos arriba (demos nuevas, sin usar, por cobrar,
+ * pagaron, pago rechazado, en riesgo, hechas), filtros dentro del grupo, «Por qué» en palabras y
+ * «Hecho» con resultado que quita la fila. Toda escritura pasa por RPC que validan super admin.
  */
 
 type RpcLibre = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const rpc: RpcLibre = (fn, args) => (supabase.rpc as unknown as RpcLibre)(fn, args);
 
 type Accion = { tipo: 'hecha' | 'contacto' | 'reprogramar' | 'cancelar'; tarea: TareaCrm; canal?: CanalContacto };
+type Vista = GrupoTarea | 'hechas' | 'reglas';
+
+const NO_CONTESTO = 'No contestó → volver a llamar mañana';
 
 const ESTADO_LABEL: Record<string, string> = {
   hecha: 'Hecha', cancelada: 'Cancelada', resuelta_auto: 'Se resolvió sola', pendiente: 'Pendiente',
 };
 
-function Kpi({ label, value, tone, icon: Icon }: { label: string; value: number; tone?: 'red' | 'amber' | 'green'; icon: typeof Clock }) {
-  return (
-    <Card>
-      <CardContent className="p-4 flex items-center gap-3">
-        <div className={cn('h-9 w-9 rounded-lg flex items-center justify-center bg-muted',
-          tone === 'red' && 'bg-red-500/10 text-red-600', tone === 'amber' && 'bg-amber-500/10 text-amber-600',
-          tone === 'green' && 'bg-emerald-500/10 text-emerald-600')}>
-          <Icon className="h-4 w-4" />
-        </div>
-        <div>
-          <p className="text-[10px] font-bold uppercase text-muted-foreground">{label}</p>
-          <p className="text-xl font-black leading-tight">{value}</p>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
 const fecha = (v: string | null, conHora = false) => {
   if (!v) return '—';
   const d = new Date(v);
-  return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: '2-digit' })
+  return d.toLocaleDateString('es-MX', { day: '2-digit', month: 'short' })
     + (conHora ? ` ${d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })}` : '');
 };
 
-function Num({ n, alerta }: { n: number; alerta?: boolean }) {
-  return <span className={cn('font-semibold', alerta && n === 0 && 'text-red-600')}>{n}</span>;
+function Cero({ n }: { n: number }) {
+  return <span className={cn('font-semibold', n === 0 ? 'text-red-600' : 'text-emerald-700')}>{n}</span>;
+}
+
+function GrupoCard({ label, ayuda, n, tono, activo, onClick }: {
+  label: string; ayuda: string; n: number; tono: 'red' | 'amber' | 'green' | 'slate'; activo: boolean; onClick: () => void;
+}) {
+  return (
+    <button onClick={onClick} className={cn('flex-1 min-w-[150px] rounded-xl border bg-card p-3 text-left transition-colors',
+      activo ? 'border-2 border-primary bg-primary/5' : 'hover:bg-muted/50')}>
+      <p className="text-[10px] font-bold uppercase text-muted-foreground">{label}</p>
+      <p className={cn('text-2xl font-black leading-tight', n > 0 && tono === 'red' && 'text-red-600',
+        n > 0 && tono === 'amber' && 'text-amber-600', n > 0 && tono === 'green' && 'text-emerald-600')}>{n}</p>
+      <p className="text-[11px] text-muted-foreground">{ayuda}</p>
+    </button>
+  );
 }
 
 function TareaFila({
@@ -80,60 +80,40 @@ function TareaFila({
   const [abierta, setAbierta] = useState(false);
   const pendiente = tarea.estado === 'pendiente';
   const venc = etiquetaVencimiento(tarea.vence_at);
-  const nivel = nivelPrioridad(tarea.prioridad);
   const datos = { empresa: tarea.empresa_nombre, asesor: tarea.responsable_nombre };
   const mensajeWa = rellenarPlantilla(regla?.mensaje_whatsapp ?? null, datos);
   const wa = enlaceWhatsApp(tarea.telefono, tarea.lada, mensajeWa);
   const tel = telefonoInternacional(tarea.telefono, tarea.lada);
   const guion = rellenarPlantilla(regla?.guion ?? null, datos);
-  const diasAlta = diasDesde(tarea.empresa_alta) ?? 0;
-  const diasAcceso = diasDesde(tarea.ultimo_acceso);
-  const diasDemo = tarea.demo_fin ? -(diasDesde(tarea.demo_fin) ?? 0) : null;
-  const esDemo = tarea.pagos === 0;
+  const alta = diasDesde(tarea.empresa_alta) ?? 0;
+  const acceso = diasDesde(tarea.ultimo_acceso);
+  const lic = etiquetaLicencia(tarea);
 
   return (
     <>
-      <tr className={cn('border-t border-border hover:bg-primary/[0.035]', pendiente && venc.vencida && 'bg-red-500/[0.04]')}>
-        <td className="px-3 py-2">
-          <span title={`Prioridad ${tarea.prioridad}`} className={cn('inline-block h-2.5 w-2.5 rounded-full',
-            nivel === 'urgente' ? 'bg-red-500' : nivel === 'alta' ? 'bg-amber-500' : 'bg-slate-300')} />
-        </td>
-        <td className="px-3 py-2">
+      <tr className="border-t border-border hover:bg-primary/[0.03]">
+        <td className={cn('px-3 py-2.5', pendiente && venc.vencida && 'shadow-[inset_4px_0_0_#dc2626]')}>
           <button className="text-left font-bold hover:text-primary hover:underline" onClick={() => setAbierta(v => !v)}>
             {tarea.empresa_nombre}
             <ChevronDown className={cn('inline ml-1 h-3 w-3 text-muted-foreground transition-transform', abierta && 'rotate-180')} />
           </button>
-          <p className="text-[10px] text-muted-foreground">{tarea.telefono || 'Sin teléfono'}</p>
+          <p className="text-[11px] text-muted-foreground">{tarea.telefono || 'Sin teléfono'}</p>
         </td>
-        <td className="px-3 py-2">
-          <p className="font-medium">{regla?.nombre ?? (tarea.origen === 'manual' ? tarea.titulo : tarea.regla_clave)}</p>
-          {tarea.intentos > 0 && <p className="text-[10px] text-muted-foreground">{tarea.intentos} intento(s)</p>}
+        <td className="px-3 py-2.5 min-w-[260px] max-w-[340px] text-[12px] leading-snug">
+          {motivoTarea(tarea)}
+          {pendiente && venc.vencida && <span className="ml-1 text-[10px] font-bold text-red-600">· {venc.texto.toLowerCase()}</span>}
         </td>
-        <td className="px-3 py-2 whitespace-nowrap">{fecha(tarea.empresa_alta)}<p className="text-[10px] text-muted-foreground">hace {diasAlta} d</p></td>
-        <td className="px-3 py-2 whitespace-nowrap">
-          <Badge variant="outline" className={cn('text-[10px]', !esDemo && 'border-emerald-500/50 text-emerald-700',
-            ['past_due', 'pendiente_pago', 'suspended'].includes(tarea.suscripcion_estado) && 'border-red-500/50 text-red-600')}>
-            {esDemo && tarea.suscripcion_estado === 'trial' ? 'Demo' : SUSCRIPCION_LABEL[tarea.suscripcion_estado] ?? tarea.suscripcion_estado}
-          </Badge>
-          <p className="text-[10px] text-muted-foreground">{tarea.pagos} pago(s){tarea.licencia ? ` · ${tarea.licencia}` : ''}</p>
+        <td className="px-3 py-2.5 whitespace-nowrap">{fecha(tarea.empresa_alta)}<p className="text-[11px] text-muted-foreground">{alta === 0 ? 'hoy' : `hace ${alta} d`}</p></td>
+        <td className="px-3 py-2.5 whitespace-nowrap">
+          <Badge variant="outline" className={cn('text-[11px] font-medium',
+            lic.tono === 'demo' && 'border-blue-300 text-blue-700', lic.tono === 'alerta' && 'border-red-300 text-red-600',
+            lic.tono === 'ok' && 'border-emerald-300 text-emerald-700')}>{lic.texto}</Badge>
         </td>
-        <td className="px-3 py-2 whitespace-nowrap">
-          {tarea.demo_fin ? fecha(tarea.demo_fin) : '—'}
-          {diasDemo != null && esDemo && <p className={cn('text-[10px]', diasDemo < 0 ? 'text-red-600' : 'text-muted-foreground')}>{diasDemo < 0 ? `venció hace ${-diasDemo} d` : `faltan ${diasDemo} d`}</p>}
-        </td>
-        <td className="px-3 py-2 whitespace-nowrap">
-          {diasAcceso == null ? <span className="font-semibold text-red-600">Nunca</span> : <span className={cn(diasAcceso >= 3 && 'text-amber-600 font-semibold')}>hace {diasAcceso} d</span>}
-        </td>
-        <td className="px-3 py-2 text-center"><Num n={tarea.productos} alerta /></td>
-        <td className="px-3 py-2 text-center"><Num n={tarea.clientes} alerta /></td>
-        <td className="px-3 py-2 text-center"><Num n={tarea.ventas_30d} alerta /><p className="text-[10px] text-muted-foreground">{tarea.ultima_venta ? fecha(tarea.ultima_venta) : 'sin ventas'}</p></td>
-        <td className="px-3 py-2 whitespace-nowrap">
-          {pendiente
-            ? <span className={cn('font-semibold', venc.vencida ? 'text-red-600' : 'text-muted-foreground')}>{venc.texto}</span>
-            : <Badge variant="secondary" className="text-[10px]">{ESTADO_LABEL[tarea.estado]}</Badge>}
-          <p className="text-[10px] text-muted-foreground">{fecha(pendiente ? tarea.vence_at : tarea.cerrada_at, true)}</p>
-        </td>
-        <td className="px-3 py-2">
+        <td className="px-3 py-2.5 text-center"><Cero n={tarea.productos} /></td>
+        <td className="px-3 py-2.5 text-center"><Cero n={tarea.clientes} /></td>
+        <td className="px-3 py-2.5 text-center"><Cero n={tarea.ventas_30d} /><p className="text-[10px] text-muted-foreground">{tarea.ultima_venta ? `última ${fecha(tarea.ultima_venta)}` : 'nunca'}</p></td>
+        <td className="px-3 py-2.5 whitespace-nowrap">{acceso == null ? <span className="font-semibold text-red-600">Nunca</span> : acceso === 0 ? 'hoy' : `hace ${acceso} d`}</td>
+        <td className="px-3 py-2.5">
           {pendiente ? (
             <Select value={tarea.responsable_id ?? 'sin'} onValueChange={v => onAsignar(tarea, v === 'sin' ? null : v)}>
               <SelectTrigger className={cn('h-8 w-[130px] text-xs', !tarea.responsable_id && 'text-red-600 font-semibold')}><SelectValue /></SelectTrigger>
@@ -142,45 +122,45 @@ function TareaFila({
                 {responsables.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
               </SelectContent>
             </Select>
-          ) : (
-            <span className="text-xs">{tarea.responsable_nombre ?? '—'}<p className="text-[10px] text-muted-foreground">{tarea.resultado ?? tarea.nota_cierre ?? ''}</p></span>
-          )}
+          ) : <span className="text-xs">{tarea.responsable_nombre ?? '—'}</span>}
         </td>
-        <td className="px-3 py-2">
-          {pendiente && (
-            <div className="flex items-center justify-end gap-1">
-              {tel && <Button asChild size="icon" variant="ghost" className="h-8 w-8" title="Llamar"><a href={`tel:+${tel}`} onClick={() => onContactoDirecto(tarea, 'llamada')}><Phone className="h-4 w-4" /></a></Button>}
-              {wa && <Button asChild size="icon" variant="ghost" className="h-8 w-8 text-emerald-700" title="WhatsApp"><a href={wa} target="_blank" rel="noreferrer" onClick={() => onContactoDirecto(tarea, 'whatsapp')}><MessageCircle className="h-4 w-4" /></a></Button>}
-              <Button size="sm" className="h-8" onClick={() => onAccion({ tipo: 'hecha', tarea })}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Hecho</Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8" title="Reprogramar" onClick={() => onAccion({ tipo: 'reprogramar', tarea })}><AlarmClock className="h-4 w-4" /></Button>
-              <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" title="Cancelar" onClick={() => onAccion({ tipo: 'cancelar', tarea })}><XCircle className="h-4 w-4" /></Button>
+        <td className="px-3 py-2.5">
+          {pendiente ? (
+            <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+              {tel && <Button asChild size="sm" variant="outline" className="h-8 text-blue-700"><a href={`tel:+${tel}`} onClick={() => onContactoDirecto(tarea, 'llamada')}><Phone className="h-3.5 w-3.5 mr-1" />Llamar</a></Button>}
+              {wa && <Button asChild size="sm" variant="outline" className="h-8 text-emerald-700"><a href={wa} target="_blank" rel="noreferrer" onClick={() => onContactoDirecto(tarea, 'whatsapp')}><MessageCircle className="h-3.5 w-3.5 mr-1" />WhatsApp</a></Button>}
+              <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700" onClick={() => onAccion({ tipo: 'hecha', tarea })}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Hecho</Button>
+            </div>
+          ) : (
+            <div className="text-right">
+              <Badge variant="secondary" className="text-[10px]">{ESTADO_LABEL[tarea.estado]}</Badge>
+              <p className="text-[11px] text-muted-foreground">{tarea.resultado ?? tarea.nota_cierre ?? ''} · {fecha(tarea.cerrada_at, true)}</p>
             </div>
           )}
         </td>
       </tr>
       {abierta && (
         <tr className="bg-muted/30">
-          <td />
-          <td colSpan={13} className="px-3 py-3">
+          <td colSpan={10} className="px-4 py-3">
             <div className="grid gap-4 md:grid-cols-3">
               <div>
-                <p className="text-[10px] font-bold uppercase text-muted-foreground">Guion</p>
-                <p className="mt-1 whitespace-pre-line text-sm">{guion || tarea.detalle || 'Sin guion'}</p>
+                <p className="text-[10px] font-bold uppercase text-muted-foreground">Guion de llamada</p>
+                <p className="mt-1 whitespace-pre-line text-sm">{guion || 'Sin guion'}</p>
               </div>
               <div>
                 <p className="text-[10px] font-bold uppercase text-muted-foreground">Mensaje de WhatsApp</p>
                 <p className="mt-1 whitespace-pre-line text-sm">{mensajeWa || '—'}</p>
               </div>
-              <div className="text-xs space-y-1">
+              <div className="space-y-1 text-xs">
                 <p><b>Correo:</b> {tarea.email || '—'}</p>
-                <p><b>Usuarios:</b> {tarea.usuarios}</p>
-                <p><b>Periodo pagado hasta:</b> {fecha(tarea.periodo_fin)}</p>
-                {tarea.detalle && <p><b>Detalle:</b> {tarea.detalle}</p>}
-                {tarea.ultima_actividad && <p><b>Último:</b> {tarea.ultima_actividad.resultado || tarea.ultima_actividad.tipo} · {fecha(tarea.ultima_actividad.created_at, true)}</p>}
+                <p><b>Usuarios:</b> {tarea.usuarios} · <b>Pagos:</b> {tarea.pagos}</p>
+                <p><b>Fin de demo:</b> {fecha(tarea.demo_fin)} · <b>Pagado hasta:</b> {fecha(tarea.periodo_fin)}</p>
+                <p><b>Intentos:</b> {tarea.intentos}{tarea.ultima_actividad && ` · último: ${tarea.ultima_actividad.resultado || tarea.ultima_actividad.tipo} (${fecha(tarea.ultima_actividad.created_at, true)})`}</p>
                 {pendiente && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onAccion({ tipo: 'contacto', tarea, canal: 'llamada' })}><Phone className="h-3 w-3 mr-1" />Registrar intento</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onAccion({ tipo: 'reprogramar', tarea })}><AlarmClock className="h-3 w-3 mr-1" />Reprogramar</Button>
                     {tarea.email && <Button asChild size="sm" variant="outline" className="h-7 text-xs"><a href={`mailto:${tarea.email}`} onClick={() => onContactoDirecto(tarea, 'correo')}><Mail className="h-3 w-3 mr-1" />Correo</a></Button>}
+                    <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => onAccion({ tipo: 'cancelar', tarea })}><XCircle className="h-3 w-3 mr-1" />Ya no aplica</Button>
                   </div>
                 )}
               </div>
@@ -192,10 +172,9 @@ function TareaFila({
   );
 }
 
-function TablaTareas({ tareas, ...rest }: Omit<Parameters<typeof TareaFila>[0], 'tarea' | 'regla'> & {
+function TablaTareas({ tareas, reglasPorClave, ...filaProps }: Omit<Parameters<typeof TareaFila>[0], 'tarea' | 'regla'> & {
   tareas: TareaCrm[]; reglasPorClave: Map<string, ReglaCrm>;
 }) {
-  const { reglasPorClave, ...filaProps } = rest;
   const { sorted, sort, toggle } = useSortableTable(tareas, valorOrdenTarea, undefined, 'mi-dia-tareas');
   const th = (key: string, label: string, align: 'left' | 'center' = 'left') => (
     <SortableTh sortKey={key} sort={sort} onToggle={toggle} align={align} className={cn('px-3 py-2.5', align === 'center' ? 'text-center' : 'text-left')}>{label}</SortableTh>
@@ -204,22 +183,19 @@ function TablaTareas({ tareas, ...rest }: Omit<Parameters<typeof TareaFila>[0], 
     <Card className="overflow-hidden">
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1500px] text-xs">
-            <thead className="sticky top-0 z-10 bg-muted/95 backdrop-blur">
+          <table className="w-full min-w-[1350px] text-xs">
+            <thead className="bg-muted/90">
               <tr className="text-muted-foreground">
-                {th('prioridad', '!', 'center')}
                 {th('empresa', 'Empresa')}
-                {th('tipo', 'Tarea')}
+                <th className="px-3 py-2.5 text-left">Por qué hay que llamar</th>
                 {th('alta', 'Alta')}
                 {th('licencia', 'Licencia')}
-                {th('demo_fin', 'Fin de demo')}
-                {th('ultimo_acceso', 'Último acceso')}
                 {th('productos', 'Productos', 'center')}
                 {th('clientes', 'Clientes', 'center')}
                 {th('ventas_30d', 'Ventas 30 d', 'center')}
-                {th('vence', 'Vence')}
+                {th('ultimo_acceso', 'Último acceso')}
                 {th('responsable', 'Responsable')}
-                <th className="px-3 py-2.5 text-right">Acciones</th>
+                <th className="px-3 py-2.5 text-right">Acción</th>
               </tr>
             </thead>
             <tbody>
@@ -391,15 +367,17 @@ function AccionDialog({ accion, onClose, onHecho }: { accion: Accion | null; onC
   if (!accion) return null;
   const { tipo, tarea } = accion;
   const titulos = { hecha: 'Marcar como hecha', contacto: 'Registrar intento', reprogramar: 'Reprogramar', cancelar: 'Cancelar tarea' };
-  const opciones = tipo === 'hecha' ? RESULTADOS_CIERRE : RESULTADOS_CONTACTO;
+  const opciones: readonly string[] = tipo === 'hecha' ? [...RESULTADOS_CIERRE, NO_CONTESTO] : RESULTADOS_CONTACTO;
 
   const guardar = async (venceAt?: Date) => {
-    const fecha = venceAt ?? (cuando ? new Date(cuando) : null);
+    // «No contestó» no cierra: la tarea vuelve mañana a las 9:00.
+    const noContesto = tipo === 'hecha' && resultado === NO_CONTESTO;
+    const fecha = venceAt ?? (noContesto ? fechaReprogramar('manana') : cuando ? new Date(cuando) : null);
     if (tipo === 'reprogramar' && !fecha) { toast.error('Elige cuándo'); return; }
     setGuardando(true);
     const { error } = await rpc('fn_crm_tarea_registrar', {
       p_tarea_id: tarea.id,
-      p_accion: tipo,
+      p_accion: noContesto ? 'reprogramar' : tipo,
       p_canal: canal === 'ninguno' ? null : canal,
       p_resultado: resultado || null,
       p_nota: nota || null,
@@ -407,7 +385,7 @@ function AccionDialog({ accion, onClose, onHecho }: { accion: Accion | null; onC
     });
     setGuardando(false);
     if (error) { toast.error(error.message); return; }
-    toast.success('Guardado');
+    toast.success(noContesto ? 'Se movió a mañana 9:00' : tipo === 'hecha' ? 'Hecha: se quitó de la lista' : 'Guardado');
     onHecho();
     onClose();
   };
@@ -416,8 +394,9 @@ function AccionDialog({ accion, onClose, onHecho }: { accion: Accion | null; onC
     <Dialog open onOpenChange={o => !o && onClose()}>
       <DialogContent>
         <DialogHeader><DialogTitle>{titulos[tipo]} · {tarea.empresa_nombre}</DialogTitle></DialogHeader>
+        {tipo === 'hecha' && <p className="-mt-2 text-xs text-muted-foreground">Elige qué pasó. La fila se quita de la lista. «No contestó» la mueve a mañana 9:00.</p>}
         <div className="space-y-3">
-          {tipo !== 'cancelar' && (
+          {(tipo === 'contacto' || tipo === 'reprogramar') && (
             <div>
               <Label>¿Hubo contacto?</Label>
               <Select value={canal} onValueChange={v => setCanal(v as CanalContacto | 'ninguno')}>
@@ -475,21 +454,28 @@ function AccionDialog({ accion, onClose, onHecho }: { accion: Accion | null; onC
 }
 
 export default function AdminTareasTab() {
-  const [vista, setVista] = useState<'pendiente' | 'cerradas' | 'reglas'>('pendiente');
+  const { user } = useAuth();
+  const [vista, setVista] = useState<Vista>('nuevas');
   const [panel, setPanel] = useState<PanelTareas | null>(null);
   const [cargando, setCargando] = useState(true);
   const [generando, setGenerando] = useState(false);
-  const [filtro, setFiltro] = useState({ responsable: 'todos', regla: 'todas', texto: '' });
+  const [rapido, setRapido] = useState<FiltroRapido>('todas');
+  const [texto, setTexto] = useState('');
   const [accion, setAccion] = useState<Accion | null>(null);
   const [nueva, setNueva] = useState(false);
+  const cerradas = vista === 'hechas';
 
+  // Solo vale la última respuesta: al cambiar rápido entre pendientes y hechas no se mezclan.
+  const ultimaConsulta = useRef(0);
   const cargar = useCallback(async () => {
+    const n = ++ultimaConsulta.current;
     setCargando(true);
-    const { data, error } = await rpc('fn_crm_tareas_panel', { p_estado: vista === 'cerradas' ? 'cerradas' : 'pendiente', p_limit: 400 });
+    const { data, error } = await rpc('fn_crm_tareas_panel', { p_estado: cerradas ? 'cerradas' : 'pendiente', p_limit: 1000 });
+    if (n !== ultimaConsulta.current) return;
     setCargando(false);
     if (error) { toast.error(`No se pudieron cargar las tareas: ${error.message}`); return; }
     setPanel(data as PanelTareas);
-  }, [vista]);
+  }, [cerradas]);
 
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -517,85 +503,83 @@ export default function AdminTareasTab() {
     if (error) toast.error(`No se registró el intento: ${error.message}`);
   };
 
+  const miResponsableId = useMemo(() => {
+    const email = user?.email?.toLowerCase();
+    return (panel?.responsables ?? []).find(r => email && r.email === email)?.id ?? null;
+  }, [panel, user]);
+
   const reglasPorClave = useMemo(() => new Map((panel?.reglas ?? []).map(r => [r.clave, r])), [panel]);
-  const visibles = useMemo(() => filtrarTareas(panel?.tareas ?? [], filtro), [panel, filtro]);
-  const m = panel?.metricas;
+  const tareas = useMemo(
+    () => (panel?.tareas ?? []).filter(t => (cerradas ? t.estado !== 'pendiente' : t.estado === 'pendiente')),
+    [panel, cerradas],
+  );
+  const porGrupo = useMemo(() => {
+    const m: Record<GrupoTarea, TareaCrm[]> = { nuevas: [], sin_usar: [], por_cobrar: [], pagaron: [], rechazado: [], riesgo: [], otras: [] };
+    if (!cerradas) tareas.forEach(t => m[grupoTarea(t)].push(t));
+    return m;
+  }, [tareas, cerradas]);
+  const delGrupo = useMemo(() => (cerradas ? tareas : vista === 'reglas' ? [] : porGrupo[vista]), [cerradas, tareas, vista, porGrupo]);
+  const buscadas = useMemo(() => filtrarTareas(delGrupo, { responsable: 'todos', regla: 'todas', texto }), [delGrupo, texto]);
+  const visibles = useMemo(() => buscadas.filter(t => cumpleFiltroRapido(t, rapido, miResponsableId)), [buscadas, rapido, miResponsableId]);
+  const hechasHoy = panel?.metricas.hechas_hoy ?? 0;
+
+  const elegir = (v: Vista) => { setVista(v); setRapido('todas'); };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-xl font-black flex items-center gap-2"><ClipboardList className="h-5 w-5 text-primary" />Mi día</h2>
-          <p className="text-xs text-muted-foreground">A quién llamar primero. Clic en la empresa para ver guion y mensaje; clic en un encabezado para ordenar.</p>
+          <p className="text-xs text-muted-foreground">Cada grupo es una lista de llamadas. Al marcar «Hecho» la fila se quita y pasa a Hechas.</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => setNueva(true)}><Plus className="h-4 w-4 mr-1" />Nueva tarea</Button>
           <Button variant="outline" size="sm" onClick={generar} disabled={generando}>
             {generando ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Zap className="h-4 w-4 mr-1" />}Generar ahora
           </Button>
+          <Button variant={vista === 'reglas' ? 'default' : 'ghost'} size="sm" onClick={() => elegir('reglas')}><Settings2 className="h-4 w-4 mr-1" />Reglas</Button>
           <Button variant="ghost" size="icon" onClick={() => void cargar()} title="Actualizar"><RefreshCw className={cn('h-4 w-4', cargando && 'animate-spin')} /></Button>
         </div>
       </div>
 
-      {m && (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-          <Kpi label="Vencidas" value={m.vencidas} tone="red" icon={AlarmClock} />
-          <Kpi label="Para hoy" value={m.para_hoy} tone="amber" icon={Clock} />
-          <Kpi label="Pendientes" value={m.pendientes} icon={ClipboardList} />
-          <Kpi label="Sin asignar" value={m.sin_asignar} tone={m.sin_asignar > 0 ? 'red' : undefined} icon={UserX} />
-          <Kpi label="Hechas hoy" value={m.hechas_hoy} tone="green" icon={CheckCircle2} />
-        </div>
-      )}
-
-      <Tabs value={vista} onValueChange={v => setVista(v as typeof vista)}>
-        <TabsList>
-          <TabsTrigger value="pendiente">Pendientes</TabsTrigger>
-          <TabsTrigger value="cerradas">Cerradas (30 días)</TabsTrigger>
-          <TabsTrigger value="reglas">Reglas automáticas</TabsTrigger>
-        </TabsList>
-
-        {(['pendiente', 'cerradas'] as const).map(v => (
-          <TabsContent key={v} value={v} className="space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <div className="relative">
-                <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                <Input className="h-9 w-56 pl-7" placeholder="Buscar empresa o teléfono" value={filtro.texto} onChange={e => setFiltro(f => ({ ...f, texto: e.target.value }))} />
-              </div>
-              <Select value={filtro.responsable} onValueChange={r => setFiltro(f => ({ ...f, responsable: r }))}>
-                <SelectTrigger className="h-9 w-44"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todos">Todos los responsables</SelectItem>
-                  <SelectItem value="sin">Sin asignar</SelectItem>
-                  {(panel?.responsables ?? []).map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              <Select value={filtro.regla} onValueChange={r => setFiltro(f => ({ ...f, regla: r }))}>
-                <SelectTrigger className="h-9 w-56"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todas">Todos los tipos</SelectItem>
-                  {(panel?.reglas ?? []).map(r => <SelectItem key={r.clave} value={r.clave}>{r.nombre}</SelectItem>)}
-                  <SelectItem value="manual">Manuales</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {cargando && !panel ? (
-              <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-            ) : visibles.length === 0 ? (
-              <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
-                {v === 'pendiente' ? 'Sin tareas pendientes. Usa «Generar ahora» para revisar las reglas.' : 'Sin tareas cerradas en 30 días.'}
-              </CardContent></Card>
-            ) : (
-              <TablaTareas tareas={visibles} reglasPorClave={reglasPorClave} responsables={panel?.responsables ?? []}
-                onAccion={setAccion} onAsignar={asignar} onContactoDirecto={contactoDirecto} />
-            )}
-          </TabsContent>
+      <div className="flex flex-wrap gap-2">
+        {GRUPOS.filter(g => g.key !== 'otras' || porGrupo.otras.length > 0).map(g => (
+          <GrupoCard key={g.key} label={g.label} ayuda={g.ayuda} tono={g.tono} n={cerradas ? 0 : porGrupo[g.key].length}
+            activo={vista === g.key} onClick={() => elegir(g.key)} />
         ))}
+        <GrupoCard label="Hechas" ayuda={`${hechasHoy} hoy · últimos 30 días`} tono="slate" n={hechasHoy} activo={cerradas} onClick={() => elegir('hechas')} />
+      </div>
 
-        <TabsContent value="reglas">
-          <ReglasPanel reglas={panel?.reglas ?? []} onGuardado={() => void cargar()} />
-        </TabsContent>
-      </Tabs>
+      {vista === 'reglas' ? (
+        <ReglasPanel reglas={panel?.reglas ?? []} onGuardado={() => void cargar()} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] font-bold text-muted-foreground">FILTRAR:</span>
+            {FILTROS_RAPIDOS.map(f => (
+              <button key={f.key} onClick={() => setRapido(f.key)}
+                className={cn('rounded-full border px-3 py-1 text-xs font-medium', rapido === f.key ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}>
+                {f.label} <b className="ml-0.5">{buscadas.filter(t => cumpleFiltroRapido(t, f.key, miResponsableId)).length}</b>
+              </button>
+            ))}
+            <div className="relative ml-auto">
+              <Search className="absolute left-2 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Input className="h-9 w-60 pl-7" placeholder="Buscar empresa o teléfono" value={texto} onChange={e => setTexto(e.target.value)} />
+            </div>
+          </div>
+
+          {cargando && !panel ? (
+            <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+          ) : visibles.length === 0 ? (
+            <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">
+              {cerradas ? 'Sin tareas hechas en 30 días.' : 'Nada pendiente en este grupo. 🎉'}
+            </CardContent></Card>
+          ) : (
+            <TablaTareas tareas={visibles} reglasPorClave={reglasPorClave} responsables={panel?.responsables ?? []}
+              onAccion={setAccion} onAsignar={asignar} onContactoDirecto={contactoDirecto} />
+          )}
+        </>
+      )}
 
       <AccionDialog accion={accion} onClose={() => setAccion(null)} onHecho={() => void cargar()} />
       <NuevaTareaDialog open={nueva} onClose={() => setNueva(false)} responsables={panel?.responsables ?? []} onCreada={() => void cargar()} />

@@ -55,7 +55,7 @@ export interface TareaCrm {
 export interface PanelTareas {
   generated_at: string;
   metricas: { pendientes: number; vencidas: number; para_hoy: number; hechas_hoy: number; sin_asignar: number };
-  responsables: { id: string; name: string }[];
+  responsables: { id: string; name: string; email?: string | null }[];
   reglas: ReglaCrm[];
   tareas: TareaCrm[];
 }
@@ -120,6 +120,59 @@ export function fechaReprogramar(opcion: '1h' | '3h' | 'manana' | '3d', ahora: D
   return d;
 }
 
+export type GrupoTarea = 'nuevas' | 'sin_usar' | 'por_cobrar' | 'pagaron' | 'rechazado' | 'riesgo' | 'otras';
+
+export const GRUPOS: { key: GrupoTarea; label: string; ayuda: string; tono: 'red' | 'amber' | 'green' | 'slate' }[] = [
+  { key: 'nuevas', label: 'Demos nuevas', ayuda: 'Alta en los últimos 7 días', tono: 'red' },
+  { key: 'sin_usar', label: 'Demos sin usar', ayuda: '0 productos o no entra', tono: 'amber' },
+  { key: 'por_cobrar', label: 'Por cobrar', ayuda: 'Demo por vencer o vencida sin ventas', tono: 'amber' },
+  { key: 'pagaron', label: 'Pagaron', ayuda: 'Bienvenida y capacitación', tono: 'green' },
+  { key: 'rechazado', label: 'Pago rechazado', ayuda: 'Cliente con cobro fallido', tono: 'red' },
+  { key: 'riesgo', label: 'En riesgo', ayuda: 'Sin ventas 7 d o pidió cancelar', tono: 'red' },
+  { key: 'otras', label: 'Otras', ayuda: 'Tareas manuales', tono: 'slate' },
+];
+
+/** Grupo de la pantalla según la regla que creó la tarea. */
+export function grupoTarea(t: Pick<TareaCrm, 'regla_clave' | 'empresa_alta'>, ahora: Date = new Date()): GrupoTarea {
+  switch (t.regla_clave) {
+    case 'demo_nueva': return 'nuevas';
+    case 'demo_sin_productos':
+    case 'demo_rescate':
+      return (diasDesde(t.empresa_alta ?? null, ahora) ?? 99) <= 7 && t.regla_clave === 'demo_sin_productos' ? 'nuevas' : 'sin_usar';
+    case 'demo_por_vencer':
+    case 'demo_por_cobrar': return 'por_cobrar';
+    case 'pago_bienvenida':
+    case 'pago_dia7':
+    case 'pago_dia30': return 'pagaron';
+    case 'tarjeta_rechazada': return 'rechazado';
+    case 'cliente_riesgo':
+    case 'cancelacion': return 'riesgo';
+    default: return 'otras';
+  }
+}
+
+export type FiltroRapido = 'todas' | 'nunca_vendio' | 'sin_productos' | 'nunca_entro' | 'sin_asignar' | 'mias';
+
+export const FILTROS_RAPIDOS: { key: FiltroRapido; label: string }[] = [
+  { key: 'todas', label: 'Todas' },
+  { key: 'nunca_vendio', label: 'Nunca vendió' },
+  { key: 'sin_productos', label: '0 productos' },
+  { key: 'nunca_entro', label: 'Nunca entró' },
+  { key: 'sin_asignar', label: 'Sin asignar' },
+  { key: 'mias', label: 'Mías' },
+];
+
+export function cumpleFiltroRapido(t: TareaCrm, f: FiltroRapido, miResponsableId: string | null = null): boolean {
+  switch (f) {
+    case 'nunca_vendio': return !t.ultima_venta;
+    case 'sin_productos': return t.productos === 0;
+    case 'nunca_entro': return !t.ultimo_acceso;
+    case 'sin_asignar': return !t.responsable_id;
+    case 'mias': return !!miResponsableId && t.responsable_id === miResponsableId;
+    default: return true;
+  }
+}
+
 export function filtrarTareas(
   tareas: TareaCrm[],
   f: { responsable: string; regla: string; texto: string },
@@ -130,6 +183,56 @@ export function filtrarTareas(
     && (f.regla === 'todas' || (f.regla === 'manual' ? !t.regla_clave : t.regla_clave === f.regla))
     && (!q || t.titulo.toLowerCase().includes(q) || t.empresa_nombre.toLowerCase().includes(q) || (t.telefono ?? '').includes(q)),
   );
+}
+
+/** Etiqueta corta de licencia: «Demo · 5 d», «Demo · vence 1 d», «Demo vencida», «Activa»… */
+export function etiquetaLicencia(t: TareaCrm, ahora: Date = new Date()): { texto: string; tono: 'demo' | 'alerta' | 'ok' | 'neutro' } {
+  if (t.pagos === 0) {
+    if (!t.demo_fin) return { texto: 'Demo', tono: 'demo' };
+    const faltan = -(diasDesde(t.demo_fin, ahora) ?? 0);
+    if (faltan < 0) return { texto: `Demo vencida hace ${-faltan} d`, tono: 'alerta' };
+    if (faltan <= 2) return { texto: `Demo · vence ${faltan} d`, tono: 'alerta' };
+    return { texto: `Demo · ${faltan} d`, tono: 'demo' };
+  }
+  if (['past_due', 'pendiente_pago', 'suspended'].includes(t.suscripcion_estado)) {
+    return { texto: SUSCRIPCION_LABEL[t.suscripcion_estado] ?? t.suscripcion_estado, tono: 'alerta' };
+  }
+  return { texto: SUSCRIPCION_LABEL[t.suscripcion_estado] ?? t.suscripcion_estado, tono: t.suscripcion_estado === 'active' ? 'ok' : 'neutro' };
+}
+
+/** «Por qué» de la tarea, en palabras, con los datos de la empresa. */
+export function motivoTarea(t: TareaCrm, ahora: Date = new Date()): string {
+  const alta = diasDesde(t.empresa_alta ?? null, ahora) ?? 0;
+  const altaTxt = alta === 0 ? 'Se dio de alta hoy' : `Se dio de alta hace ${alta} d`;
+  const acceso = diasDesde(t.ultimo_acceso ?? null, ahora);
+  const accesoTxt = acceso == null ? 'nunca ha entrado' : `entró hace ${acceso} d`;
+  const demoFin = t.demo_fin ? -(diasDesde(t.demo_fin, ahora) ?? 0) : null;
+  switch (t.regla_clave) {
+    case 'demo_nueva':
+      return `${altaTxt} y nadie lo ha contactado. Llamar ya y ofrecer cargar sus productos.`;
+    case 'demo_sin_productos':
+      return `${altaTxt} y tiene 0 productos. Pedirle su lista y cargarla nosotros.`;
+    case 'demo_rescate':
+      return `${altaTxt}, ${accesoTxt} y no ha vendido. Rescatar con llamada.`;
+    case 'demo_por_vencer':
+      return `Su demo vence en ${demoFin ?? 0} d y no ha pagado. Ofrecer plan o cupón.`;
+    case 'demo_por_cobrar':
+      return `Su demo venció hace ${-(demoFin ?? 0)} d y nunca vendió. Preguntar si quiere contratar; ofrecer cargar sus productos.`;
+    case 'pago_bienvenida':
+      return 'Acaba de pagar. Dar bienvenida y agendar capacitación.';
+    case 'pago_dia7':
+      return 'Lleva 7 días como cliente. Acompañar y resolver dudas.';
+    case 'pago_dia30':
+      return 'Lleva 30 días como cliente. Revisar uso y pedir referidos.';
+    case 'tarjeta_rechazada':
+      return 'Es cliente y su cobro no pasó. Actualizar tarjeta o pagar por transferencia.';
+    case 'cliente_riesgo':
+      return `Es cliente y lleva 7 días sin ventas (${accesoTxt}). Llamar para retenerlo.`;
+    case 'cancelacion':
+      return `Pidió cancelar${t.detalle ? `: ${t.detalle}` : ''}. Llamar para retenerlo.`;
+    default:
+      return t.detalle || t.titulo;
+  }
 }
 
 export const SUSCRIPCION_LABEL: Record<string, string> = {
