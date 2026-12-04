@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import {
+  enlaceWhatsApp,
+  etiquetaVencimiento,
+  fechaReprogramar,
+  filtrarTareas,
+  nivelPrioridad,
+  rellenarPlantilla,
+  telefonoInternacional,
+  type TareaCrm,
+} from '@/lib/crmTareas';
+
+const ahora = new Date('2026-12-04T15:00:00Z');
+
+const base: TareaCrm = {
+  id: '1', empresa_id: 'e1', regla_clave: 'demo_nueva', titulo: 'Demo nueva · Abarrotes Luna', detalle: null,
+  prioridad: 95, estado: 'pendiente', vence_at: '2026-12-04T15:15:00Z', origen: 'regla', intentos: 0,
+  resultado: null, nota_cierre: null, cerrada_at: null, created_at: '2026-12-04T15:00:00Z',
+  responsable_id: null, responsable_nombre: null, empresa_nombre: 'Abarrotes Luna', telefono: '33 1234 5678',
+  lada: '52', email: null, licencia: null, ultima_actividad: null,
+};
+
+describe('crmTareas', () => {
+  it('etiqueta de vencimiento', () => {
+    expect(etiquetaVencimiento('2026-12-04T15:15:00Z', ahora)).toEqual({ texto: 'En 15 min', vencida: false });
+    expect(etiquetaVencimiento('2026-12-04T13:00:00Z', ahora)).toEqual({ texto: 'Vencida hace 2 h', vencida: true });
+    expect(etiquetaVencimiento('2026-12-07T15:00:00Z', ahora).texto).toBe('En 3 d');
+  });
+
+  it('nivel de prioridad', () => {
+    expect(nivelPrioridad(95)).toBe('urgente');
+    expect(nivelPrioridad(80)).toBe('alta');
+    expect(nivelPrioridad(50)).toBe('normal');
+  });
+
+  it('teléfono internacional y WhatsApp', () => {
+    expect(telefonoInternacional('33 1234 5678', '52')).toBe('523312345678');
+    expect(telefonoInternacional('504 9999 9999', '504')).toBe('50499999999');
+    expect(telefonoInternacional('', '52')).toBeNull();
+    expect(enlaceWhatsApp('3312345678', null, 'Hola Luna')).toBe('https://wa.me/523312345678?text=Hola%20Luna');
+  });
+
+  it('plantilla', () => {
+    expect(rellenarPlantilla('Hola {empresa}, soy {asesor}', { empresa: 'Luna', asesor: 'Ana' })).toBe('Hola Luna, soy Ana');
+    expect(rellenarPlantilla(null, { empresa: 'Luna' })).toBe('');
+  });
+
+  it('reprogramar mañana a las 9', () => {
+    const d = fechaReprogramar('manana', new Date(2026, 11, 4, 18, 30));
+    expect([d.getDate(), d.getHours(), d.getMinutes()]).toEqual([5, 9, 0]);
+  });
+
+  it('filtros', () => {
+    const otra = { ...base, id: '2', regla_clave: null, responsable_id: 'p1', empresa_nombre: 'Dulces Sol', titulo: 'Referidos' };
+    expect(filtrarTareas([base, otra], { responsable: 'sin', regla: 'todas', texto: '' })).toHaveLength(1);
+    expect(filtrarTareas([base, otra], { responsable: 'todos', regla: 'manual', texto: '' })[0].id).toBe('2');
+    expect(filtrarTareas([base, otra], { responsable: 'todos', regla: 'todas', texto: 'luna' })[0].id).toBe('1');
+  });
+});
