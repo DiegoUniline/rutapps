@@ -1,7 +1,7 @@
 # Estado del proyecto — DOCUMENTO VIVO
 > Se lee al iniciar cada sesión. Se actualiza tras decisiones confirmadas o cambios verificados (no por consultas).
 
-**Última actualización:** 2026-11-23 · **Agente:** desarrollador (D-064 Fase 4: monitoreo interno + correo)
+**Última actualización:** 2026-12-04 · **Agente:** desarrollador (D-073 tareas comerciales R1)
 
 ## Dónde vamos
 - **Paso:** Operación / evolución — sistema en producción (no aplica Vuelta 0)
@@ -12,6 +12,7 @@
 - **Siguiente paso exacto:** QUITAR el permiso temporal `ventas.eliminar` de los vendedores de Dylan y GAMA en cuanto descarten VTA-1285/1286 y VTA-7264 en Pendientes (filas en bitácora 2026-11-24). Fase 4 ([D-064](./decisiones.md#d-064)) publicada y verificada 11/11: falta capturar destinatarios en Super Admin → Salud y comprobar `CRON_SECRET` y `RESEND_API_KEY` en Edge Functions → Secrets. D-065 (reenvío idempotente de pagos) publicada 3/3. Paginación con orden estable publicada (Tampico). Cómputo subido a Medium 2026-11-24. Revisar mañana 9:00 CDMX: timeouts y 5xx tras Medium. Pendientes: webhook Stripe, fotos de Storage, rotar contraseña BD; datos viejos sin corregir ([D-052](./decisiones.md#d-052)). Después: revisión del dueño de F1/F2, F3 y D-051.
 
 ## Decisiones recientes (últimas 10)
+- [D-073](./decisiones.md#d-073) 2026-12-04 · Tareas comerciales «Mi día» en Super Admin (R1): reglas automáticas (demo nueva, sin productos, sin uso, por vencer, primer pago, rechazo, riesgo, cancelación). Migración `20261204010000` pendiente de aplicar.
 - [D-064](./decisiones.md#d-064) 2026-11-23 · Monitoreo «Interno + correo»: errores de la app y salud de celulares en Supabase (Super Admin → Salud), alertas horarias por correo (Resend) solo con lo nuevo; cursor de sync por empresa. Migración `20261123090000` pendiente de aplicar.
 - [D-063](./decisiones.md#d-063) 2026-11-23 · «Editar venta»: fecha de entrega y almacén editables; al cambiar almacén el stock vuelve al anterior y sale del nuevo (bloqueado con entregas activas). Migración `20261123080000` pendiente de aplicar.
 - [D-062](./decisiones.md#d-062) 2026-11-23 · Botón «Convertir a venta directa» en pedidos (borrador/confirmado, sin entregas activas): descuenta stock del almacén elegido y abre el cobro si queda saldo. Migración `20261123070000` pendiente de aplicar.
