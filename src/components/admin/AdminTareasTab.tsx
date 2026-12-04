@@ -18,10 +18,10 @@ import {
 import { cn } from '@/lib/utils';
 import { SortableTh, useSortableTable } from '@/hooks/useSortableTable';
 import {
-  FILTROS_RAPIDOS, GRUPOS, RESULTADOS_CIERRE, RESULTADOS_CONTACTO, cumpleFiltroRapido, diasDesde, enlaceWhatsApp,
+  FILTROS_RAPIDOS, GRUPOS, RESULTADOS_CIERRE, RESULTADOS_CONTACTO, agruparPorEmpresa, cumpleFiltroRapido, diasDesde, enlaceWhatsApp,
   etiquetaLicencia, etiquetaVencimiento, fechaReprogramar, filtrarTareas, grupoTarea, motivoTarea, rellenarPlantilla,
   telefonoInternacional, valorOrdenTarea,
-  type CanalContacto, type FiltroRapido, type GrupoTarea, type PanelTareas, type ReglaCrm, type TareaCrm,
+  type CanalContacto, type FilaEmpresa, type FiltroRapido, type GrupoTarea, type PanelTareas, type ReglaCrm, type TareaCrm,
 } from '@/lib/crmTareas';
 
 /**
@@ -33,7 +33,7 @@ import {
 type RpcLibre = (fn: string, args?: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
 const rpc: RpcLibre = (fn, args) => (supabase.rpc as unknown as RpcLibre)(fn, args);
 
-type Accion = { tipo: 'hecha' | 'contacto' | 'reprogramar' | 'cancelar'; tarea: TareaCrm; canal?: CanalContacto };
+type Accion = { tipo: 'hecha' | 'contacto' | 'reprogramar' | 'cancelar'; tarea: TareaCrm; extras?: TareaCrm[]; canal?: CanalContacto };
 type Vista = GrupoTarea | 'hechas' | 'reglas';
 
 const NO_CONTESTO = 'No contestó → volver a llamar mañana';
@@ -68,16 +68,18 @@ function GrupoCard({ label, ayuda, n, tono, activo, onClick }: {
 }
 
 function TareaFila({
-  tarea, regla, responsables, onAccion, onAsignar, onContactoDirecto,
+  fila, regla, responsables, onAccion, onAsignar, onContactoDirecto,
 }: {
-  tarea: TareaCrm;
+  fila: FilaEmpresa;
   regla: ReglaCrm | undefined;
   responsables: PanelTareas['responsables'];
   onAccion: (a: Accion) => void;
-  onAsignar: (t: TareaCrm, id: string | null) => void;
+  onAsignar: (ts: TareaCrm[], id: string | null) => void;
   onContactoDirecto: (t: TareaCrm, canal: CanalContacto) => void;
 }) {
   const [abierta, setAbierta] = useState(false);
+  const tarea = fila.principal;
+  const extras = fila.todas.filter(t => t.id !== tarea.id);
   const pendiente = tarea.estado === 'pendiente';
   const venc = etiquetaVencimiento(tarea.vence_at);
   const datos = { empresa: tarea.empresa_nombre, asesor: tarea.responsable_nombre };
@@ -99,9 +101,11 @@ function TareaFila({
           </button>
           <p className="text-[11px] text-muted-foreground">{tarea.telefono || 'Sin teléfono'}</p>
         </td>
-        <td className="px-3 py-2.5 min-w-[260px] max-w-[340px] text-[12px] leading-snug">
-          {motivoTarea(tarea)}
-          {pendiente && venc.vencida && <span className="ml-1 text-[10px] font-bold text-red-600">· {venc.texto.toLowerCase()}</span>}
+        <td className="px-3 py-2.5 w-[300px] min-w-[260px] !whitespace-normal break-words text-[12px] leading-snug">
+          {fila.todas.length === 1 ? motivoTarea(tarea) : (
+            <ul className="list-disc space-y-0.5 pl-4">{fila.todas.map(t => <li key={t.id}>{motivoTarea(t)}</li>)}</ul>
+          )}
+          {pendiente && venc.vencida && <p className="mt-0.5 text-[10px] font-bold text-red-600">{venc.texto}</p>}
         </td>
         <td className="px-3 py-2.5 whitespace-nowrap">{fecha(tarea.empresa_alta)}<p className="text-[11px] text-muted-foreground">{alta === 0 ? 'hoy' : `hace ${alta} d`}</p></td>
         <td className="px-3 py-2.5 whitespace-nowrap">
@@ -115,8 +119,8 @@ function TareaFila({
         <td className="px-3 py-2.5 whitespace-nowrap">{acceso == null ? <span className="font-semibold text-red-600">Nunca</span> : acceso === 0 ? 'hoy' : `hace ${acceso} d`}</td>
         <td className="px-3 py-2.5">
           {pendiente ? (
-            <Select value={tarea.responsable_id ?? 'sin'} onValueChange={v => onAsignar(tarea, v === 'sin' ? null : v)}>
-              <SelectTrigger className={cn('h-8 w-[130px] text-xs', !tarea.responsable_id && 'text-red-600 font-semibold')}><SelectValue /></SelectTrigger>
+            <Select value={tarea.responsable_id ?? 'sin'} onValueChange={v => onAsignar(fila.todas, v === 'sin' ? null : v)}>
+              <SelectTrigger className={cn('h-8 w-[118px] text-xs', !tarea.responsable_id && 'text-red-600 font-semibold')}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="sin">Sin asignar</SelectItem>
                 {responsables.map(r => <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}
@@ -128,8 +132,8 @@ function TareaFila({
           {pendiente ? (
             <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
               {tel && <Button asChild size="sm" variant="outline" className="h-8 text-blue-700"><a href={`tel:+${tel}`} onClick={() => onContactoDirecto(tarea, 'llamada')}><Phone className="h-3.5 w-3.5 mr-1" />Llamar</a></Button>}
-              {wa && <Button asChild size="sm" variant="outline" className="h-8 text-emerald-700"><a href={wa} target="_blank" rel="noreferrer" onClick={() => onContactoDirecto(tarea, 'whatsapp')}><MessageCircle className="h-3.5 w-3.5 mr-1" />WhatsApp</a></Button>}
-              <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700" onClick={() => onAccion({ tipo: 'hecha', tarea })}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Hecho</Button>
+              {wa && <Button asChild size="icon" variant="outline" className="h-8 w-8 text-emerald-700"><a href={wa} target="_blank" rel="noreferrer" title="WhatsApp" onClick={() => onContactoDirecto(tarea, 'whatsapp')}><MessageCircle className="h-4 w-4" /></a></Button>}
+              <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700" onClick={() => onAccion({ tipo: 'hecha', tarea, extras })}><CheckCircle2 className="h-3.5 w-3.5 mr-1" />Hecho</Button>
             </div>
           ) : (
             <div className="text-right">
@@ -141,7 +145,7 @@ function TareaFila({
       </tr>
       {abierta && (
         <tr className="bg-muted/30">
-          <td colSpan={10} className="px-4 py-3">
+          <td colSpan={10} className="px-4 py-3 !whitespace-normal">
             <div className="grid gap-4 md:grid-cols-3">
               <div>
                 <p className="text-[10px] font-bold uppercase text-muted-foreground">Guion de llamada</p>
@@ -158,9 +162,9 @@ function TareaFila({
                 <p><b>Intentos:</b> {tarea.intentos}{tarea.ultima_actividad && ` · último: ${tarea.ultima_actividad.resultado || tarea.ultima_actividad.tipo} (${fecha(tarea.ultima_actividad.created_at, true)})`}</p>
                 {pendiente && (
                   <div className="flex flex-wrap gap-2 pt-1">
-                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onAccion({ tipo: 'reprogramar', tarea })}><AlarmClock className="h-3 w-3 mr-1" />Reprogramar</Button>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => onAccion({ tipo: 'reprogramar', tarea, extras })}><AlarmClock className="h-3 w-3 mr-1" />Reprogramar</Button>
                     {tarea.email && <Button asChild size="sm" variant="outline" className="h-7 text-xs"><a href={`mailto:${tarea.email}`} onClick={() => onContactoDirecto(tarea, 'correo')}><Mail className="h-3 w-3 mr-1" />Correo</a></Button>}
-                    <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => onAccion({ tipo: 'cancelar', tarea })}><XCircle className="h-3 w-3 mr-1" />Ya no aplica</Button>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => onAccion({ tipo: 'cancelar', tarea, extras })}><XCircle className="h-3 w-3 mr-1" />Ya no aplica</Button>
                   </div>
                 )}
               </div>
@@ -172,10 +176,16 @@ function TareaFila({
   );
 }
 
-function TablaTareas({ tareas, reglasPorClave, ...filaProps }: Omit<Parameters<typeof TareaFila>[0], 'tarea' | 'regla'> & {
+/** Los contadores cuentan empresas (una fila por empresa), no tareas. */
+const empresas = (ts: TareaCrm[]) => new Set(ts.map(t => t.empresa_id)).size;
+
+const ordenFila = (f: FilaEmpresa, key: string) => valorOrdenTarea(f.principal, key);
+
+function TablaTareas({ tareas, reglasPorClave, ...filaProps }: Omit<Parameters<typeof TareaFila>[0], 'fila' | 'regla'> & {
   tareas: TareaCrm[]; reglasPorClave: Map<string, ReglaCrm>;
 }) {
-  const { sorted, sort, toggle } = useSortableTable(tareas, valorOrdenTarea, undefined, 'mi-dia-tareas');
+  const filas = useMemo(() => agruparPorEmpresa(tareas), [tareas]);
+  const { sorted, sort, toggle } = useSortableTable(filas, ordenFila, undefined, 'mi-dia-tareas');
   const th = (key: string, label: string, align: 'left' | 'center' = 'left') => (
     <SortableTh sortKey={key} sort={sort} onToggle={toggle} align={align} className={cn('px-3 py-2.5', align === 'center' ? 'text-center' : 'text-left')}>{label}</SortableTh>
   );
@@ -183,7 +193,7 @@ function TablaTareas({ tareas, reglasPorClave, ...filaProps }: Omit<Parameters<t
     <Card className="overflow-hidden">
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1350px] text-xs">
+          <table className="w-full text-xs">
             <thead className="bg-muted/90">
               <tr className="text-muted-foreground">
                 {th('empresa', 'Empresa')}
@@ -199,8 +209,8 @@ function TablaTareas({ tareas, reglasPorClave, ...filaProps }: Omit<Parameters<t
               </tr>
             </thead>
             <tbody>
-              {sorted.map(t => (
-                <TareaFila key={t.id} tarea={t} regla={t.regla_clave ? reglasPorClave.get(t.regla_clave) : undefined} {...filaProps} />
+              {sorted.map(f => (
+                <TareaFila key={f.principal.empresa_id} fila={f} regla={f.principal.regla_clave ? reglasPorClave.get(f.principal.regla_clave) : undefined} {...filaProps} />
               ))}
             </tbody>
           </table>
@@ -375,16 +385,22 @@ function AccionDialog({ accion, onClose, onHecho }: { accion: Accion | null; onC
     const fecha = venceAt ?? (noContesto ? fechaReprogramar('manana') : cuando ? new Date(cuando) : null);
     if (tipo === 'reprogramar' && !fecha) { toast.error('Elige cuándo'); return; }
     setGuardando(true);
-    const { error } = await rpc('fn_crm_tarea_registrar', {
-      p_tarea_id: tarea.id,
-      p_accion: noContesto ? 'reprogramar' : tipo,
-      p_canal: canal === 'ninguno' ? null : canal,
-      p_resultado: resultado || null,
-      p_nota: nota || null,
-      p_vence_at: fecha ? fecha.toISOString() : null,
-    });
+    // La fila junta las tareas de la empresa: la acción aplica a todas (el contacto solo cuenta en la principal).
+    const ids = tipo === 'contacto' ? [tarea.id] : [tarea.id, ...(accion.extras ?? []).map(t => t.id)];
+    let error: { message: string } | null = null;
+    for (const [i, id] of ids.entries()) {
+      ({ error } = await rpc('fn_crm_tarea_registrar', {
+        p_tarea_id: id,
+        p_accion: noContesto ? 'reprogramar' : tipo,
+        p_canal: i === 0 && canal !== 'ninguno' ? canal : null,
+        p_resultado: resultado || null,
+        p_nota: nota || null,
+        p_vence_at: fecha ? fecha.toISOString() : null,
+      }));
+      if (error) break;
+    }
     setGuardando(false);
-    if (error) { toast.error(error.message); return; }
+    if (error) { toast.error(error.message); onHecho(); return; }
     toast.success(noContesto ? 'Se movió a mañana 9:00' : tipo === 'hecha' ? 'Hecha: se quitó de la lista' : 'Guardado');
     onHecho();
     onClose();
@@ -489,9 +505,11 @@ export default function AdminTareasTab() {
     void cargar();
   };
 
-  const asignar = async (t: TareaCrm, id: string | null) => {
-    const { error } = await rpc('fn_crm_tarea_asignar', { p_tarea_id: t.id, p_responsable_id: id });
-    if (error) { toast.error(error.message); return; }
+  const asignar = async (ts: TareaCrm[], id: string | null) => {
+    for (const t of ts) {
+      const { error } = await rpc('fn_crm_tarea_asignar', { p_tarea_id: t.id, p_responsable_id: id });
+      if (error) { toast.error(error.message); break; }
+    }
     void cargar();
   };
 
@@ -544,7 +562,7 @@ export default function AdminTareasTab() {
 
       <div className="flex flex-wrap gap-2">
         {GRUPOS.filter(g => g.key !== 'otras' || porGrupo.otras.length > 0).map(g => (
-          <GrupoCard key={g.key} label={g.label} ayuda={g.ayuda} tono={g.tono} n={cerradas ? 0 : porGrupo[g.key].length}
+          <GrupoCard key={g.key} label={g.label} ayuda={g.ayuda} tono={g.tono} n={cerradas ? 0 : empresas(porGrupo[g.key])}
             activo={vista === g.key} onClick={() => elegir(g.key)} />
         ))}
         <GrupoCard label="Hechas" ayuda={`${hechasHoy} hoy · últimos 30 días`} tono="slate" n={hechasHoy} activo={cerradas} onClick={() => elegir('hechas')} />
@@ -559,7 +577,7 @@ export default function AdminTareasTab() {
             {FILTROS_RAPIDOS.map(f => (
               <button key={f.key} onClick={() => setRapido(f.key)}
                 className={cn('rounded-full border px-3 py-1 text-xs font-medium', rapido === f.key ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted')}>
-                {f.label} <b className="ml-0.5">{buscadas.filter(t => cumpleFiltroRapido(t, f.key, miResponsableId)).length}</b>
+                {f.label} <b className="ml-0.5">{empresas(buscadas.filter(t => cumpleFiltroRapido(t, f.key, miResponsableId)))}</b>
               </button>
             ))}
             <div className="relative ml-auto">

@@ -8,6 +8,13 @@ const panel = {
   responsables: [{ id: 'p1', name: 'Ana', email: 'ana@rutapp.mx' }],
   reglas: [{ clave: 'demo_nueva', nombre: 'Demo nueva', descripcion: null, activa: true, prioridad: 90, plazo_minutos: 120, guion: 'Hola {empresa}', mensaje_whatsapp: 'Hola {empresa}', orden: 1 }],
   tareas: [{
+    id: 't0', empresa_id: 'e1', regla_clave: 'demo_sin_productos', titulo: 'x', detalle: null, prioridad: 80, estado: 'pendiente',
+    vence_at: '2026-12-01T15:00:00Z', origen: 'regla', intentos: 0, resultado: null, nota_cierre: null, cerrada_at: null,
+    created_at: '2026-12-01T15:00:00Z', responsable_id: null, responsable_nombre: null, empresa_nombre: 'Abarrotes Luna',
+    telefono: '3312345678', lada: '52', email: 'a@b.mx', licencia: null, ultima_actividad: null,
+    empresa_alta: new Date().toISOString(), suscripcion_estado: 'trial', demo_fin: null, periodo_fin: null,
+    acceso_bloqueado: false, ultimo_acceso: null, usuarios: 1, productos: 0, clientes: 0, ventas_30d: 0, ultima_venta: null, pagos: 0,
+  }, {
     id: 't1', empresa_id: 'e1', regla_clave: 'demo_nueva', titulo: 'x', detalle: null, prioridad: 90, estado: 'pendiente',
     vence_at: '2026-12-01T15:00:00Z', origen: 'regla', intentos: 0, resultado: null, nota_cierre: null, cerrada_at: null,
     created_at: '2026-12-01T15:00:00Z', responsable_id: null, responsable_nombre: null, empresa_nombre: 'Abarrotes Luna',
@@ -40,6 +47,7 @@ describe('AdminTareasTab (D-073 grupos)', () => {
     expect(texto).toContain('nadie lo ha contactado');
     expect(texto).toContain('Nunca');
     expect(div.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(texto).toContain('cargarla nosotros');
     act(() => root.unmount());
   });
 });

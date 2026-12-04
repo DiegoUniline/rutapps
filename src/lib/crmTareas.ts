@@ -264,3 +264,22 @@ export function valorOrdenTarea(t: TareaCrm, key: string): string | number | nul
     }
   }
 }
+
+export interface FilaEmpresa {
+  /** Tarea que manda en la fila (mayor prioridad). */
+  principal: TareaCrm;
+  /** Todas las tareas de la empresa en el grupo (incluye la principal). */
+  todas: TareaCrm[];
+}
+
+/** Una fila por empresa: junta las tareas de la misma empresa (p. ej. «0 productos» y «sin ventas»). */
+export function agruparPorEmpresa(tareas: TareaCrm[]): FilaEmpresa[] {
+  const filas = new Map<string, FilaEmpresa>();
+  for (const t of tareas) {
+    const f = filas.get(t.empresa_id);
+    if (!f) { filas.set(t.empresa_id, { principal: t, todas: [t] }); continue; }
+    f.todas.push(t);
+    if (t.prioridad > f.principal.prioridad) f.principal = t;
+  }
+  return [...filas.values()];
+}
