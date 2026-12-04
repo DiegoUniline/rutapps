@@ -82,7 +82,7 @@ G = dict(
 )
 G['clientes_cierre'] = G['clientes_inicio'] + G['clientes_nuevos'] - G['bajas']
 G['crecimiento_bruto_pct'] = pct(G['clientes_nuevos'], G['clientes_inicio'])
-G['crecimiento_neto'] = G['clientes_nuevos'] + G['recuperadas'] - G['bajas']
+G['crecimiento_neto'] = G['clientes_cierre'] - G['clientes_inicio']
 G['crecimiento_neto_pct'] = pct(G['crecimiento_neto'], G['clientes_inicio'])
 G['churn_pct'] = pct(G['bajas'], G['clientes_inicio'])
 G['retencion_pct'] = None if G['churn_pct'] is None else round(100 - G['churn_pct'], 1)
