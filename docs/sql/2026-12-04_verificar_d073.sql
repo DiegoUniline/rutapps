@@ -4,7 +4,7 @@ DO $t$
 DECLARE
   v_admin uuid := gen_random_uuid();
   v_otro uuid := gen_random_uuid();
-  a uuid; b uuid; c uuid; d uuid; e uuid; f uuid; g uuid; h uuid;
+  a uuid; b uuid; c uuid; d uuid; e uuid; f uuid; g uuid; h uuid; i uuid; j uuid;
   v_res jsonb; v_n integer; v_ok integer := 0; v_tarea uuid;
 BEGIN
   -- Sin disparar el alta automática de perfil/empresa de auth.users
@@ -22,10 +22,13 @@ BEGIN
   INSERT INTO public.empresas (nombre, telefono, email, created_at) VALUES ('T-G riesgo', '9990000007', 'g@t', now() - interval '200 days') RETURNING id INTO g;
   INSERT INTO public.empresas (nombre, telefono, email, created_at) VALUES ('T-H cancela', '9990000008', 'h@t', now() - interval '200 days') RETURNING id INTO h;
 
+  INSERT INTO public.empresas (nombre, telefono, email, created_at) VALUES ('T-I vencida', '9990000009', 'i@t', now() - interval '40 days') RETURNING id INTO i;
+  INSERT INTO public.empresas (nombre, telefono, email, created_at) VALUES ('T-J suspendida sin pago', '9990000010', 'j@t', now() - interval '40 days') RETURNING id INTO j;
   -- El alta de empresa crea su suscripción trial: se ajusta esa misma.
   UPDATE public.subscriptions SET trial_ends_at = now() + interval '1 day' WHERE empresa_id = d;
   UPDATE public.subscriptions SET status = 'active' WHERE empresa_id IN (e, g);
   UPDATE public.subscriptions SET status = 'past_due' WHERE empresa_id = f;
+  UPDATE public.subscriptions SET status = 'suspended', trial_ends_at = now() - interval '20 days' WHERE empresa_id IN (i, j);
   INSERT INTO public.facturas (empresa_id, periodo_inicio, periodo_fin, total, estado, fecha_pago)
   VALUES (e, current_date, current_date + 30, 500, 'pagada', now() - interval '2 days'),
          (g, current_date - 60, current_date - 30, 500, 'pagada', now() - interval '60 days'),
@@ -45,6 +48,11 @@ BEGIN
   IF EXISTS (SELECT 1 FROM crm_tareas WHERE empresa_id = f AND regla_clave = 'tarjeta_rechazada') THEN v_ok := v_ok + 1; ELSE RAISE WARNING 'FALLA 6 tarjeta'; END IF;
   IF EXISTS (SELECT 1 FROM crm_tareas WHERE empresa_id = g AND regla_clave = 'cliente_riesgo') THEN v_ok := v_ok + 1; ELSE RAISE WARNING 'FALLA 7 riesgo'; END IF;
   IF EXISTS (SELECT 1 FROM crm_tareas WHERE empresa_id = h AND regla_clave = 'cancelacion') THEN v_ok := v_ok + 1; ELSE RAISE WARNING 'FALLA 8 cancelacion'; END IF;
+
+  -- 15 demo vencida sin ventas → «Por cobrar»; suspendida sin pagos NO es «Pago rechazado»
+  IF EXISTS (SELECT 1 FROM crm_tareas WHERE empresa_id = i AND regla_clave = 'demo_por_cobrar')
+     AND NOT EXISTS (SELECT 1 FROM crm_tareas WHERE empresa_id = j AND regla_clave = 'tarjeta_rechazada')
+  THEN v_ok := v_ok + 1; ELSE RAISE WARNING 'FALLA 15 por cobrar / rechazo'; END IF;
 
   -- 9 sin duplicados al repetir
   SELECT COUNT(*) INTO v_n FROM crm_tareas;
@@ -85,7 +93,7 @@ BEGIN
   -- 13 panel devuelve pendientes ordenadas y métricas
   v_res := public.fn_crm_tareas_panel('pendiente', 50);
   IF jsonb_array_length(v_res->'tareas') >= 6 AND (v_res->'metricas'->>'hechas_hoy')::int >= 1
-     AND jsonb_array_length(v_res->'reglas') = 10
+     AND jsonb_array_length(v_res->'reglas') = 11
   THEN v_ok := v_ok + 1; ELSE RAISE WARNING 'FALLA 13 panel %', v_res->'metricas'; END IF;
 
   -- 14 reprogramar al pasado falla; manual se crea
@@ -98,6 +106,6 @@ BEGIN
   v_res := public.fn_crm_tarea_crear(g, 'Llamar para referidos', NULL, NULL, 70, NULL);
   IF (v_res->>'ok')::boolean THEN v_ok := v_ok + 1; ELSE RAISE WARNING 'FALLA 14 manual'; END IF;
 
-  RAISE EXCEPTION 'D-073 verificación: % de 14 OK (rollback intencional)', v_ok;
+  RAISE EXCEPTION 'D-073 verificación: % de 15 OK (rollback intencional)', v_ok;
 END
 $t$;
