@@ -6,7 +6,7 @@
  */
 import type { TicketData } from './ticketHtml';
 import { construirModeloTicket } from './ticketModelo';
-import { maquetarTicket, textoLinea, type LineaTicket } from './ticketLayout';
+import { maquetarTicket, textoLinea, type LineaTicket, type DocumentoTicket } from './ticketLayout';
 
 const COLS_58 = 32;
 const COLS_80 = 48;
@@ -118,7 +118,14 @@ async function logoToRasterBytes(url: string, maxWidth: number): Promise<number[
   }
 }
 
-export async function buildEscPosBytes(data: TicketData, opts?: { ticketAncho?: string; showTax?: boolean; logoMaxWidth?: number; margenIzqCols?: number }): Promise<Uint8Array> {
+export interface OpcionesEscPos { ticketAncho?: string; showTax?: boolean; logoMaxWidth?: number; margenIzqCols?: number }
+
+export async function buildEscPosBytes(data: TicketData, opts?: OpcionesEscPos): Promise<Uint8Array> {
+  return buildEscPosBytesDocumento(construirModeloTicket(data), opts);
+}
+
+/** ESC/POS de cualquier documento de ticket (venta, stock a bordo…) con el mismo dibujo. */
+export async function buildEscPosBytesDocumento(modelo: DocumentoTicket, opts?: OpcionesEscPos): Promise<Uint8Array> {
   const is58 = (opts?.ticketAncho ?? '80') === '58';
   const margenCols = Math.max(0, Math.min(6, Math.floor(opts?.margenIzqCols ?? 0)));
   const margenDots = margenCols * 12; // Fuente A = 12 puntos por columna
@@ -141,7 +148,6 @@ export async function buildEscPosBytes(data: TicketData, opts?: { ticketAncho?: 
     add([GS, 0x57, maxPixelWidth & 0xFF, (maxPixelWidth >> 8) & 0xFF]);
   }
 
-  const modelo = construirModeloTicket(data);
   // Solo ASCII: la térmica no tiene acentos y así cada carácter mide una columna.
   const m = maquetarTicket(modelo, W, clean);
 
