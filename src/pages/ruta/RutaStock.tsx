@@ -1,5 +1,15 @@
 import { useMemo, useState, useEffect } from 'react';
-import { Search, Package, Eye, AlertTriangle } from 'lucide-react';
+import { Search, Package, Eye, AlertTriangle, Download, Receipt, FileSpreadsheet, FileText } from 'lucide-react';
+import { toast } from 'sonner';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { empresaToTicket } from '@/lib/cobroTicket';
+import { ticketAnchoEmpresa } from '@/lib/ticketPdf';
+import { printDocumentoTicket } from '@/lib/printTicketUtil';
+import { compartirPdf } from '@/lib/pdfAcciones';
+import {
+  lineasStockABordo, construirDocumentoStockABordo, fechaHoraImpresion, totalPiezas,
+  COLUMNAS_STOCK_A_BORDO, nombreArchivoStockABordo,
+} from '@/lib/stockABordoExport';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabase';
 import { fmtDate } from '@/lib/utils';
@@ -26,6 +36,7 @@ export default function RutaStock() {
   // merma desde su ruta (ya salió de su stock hacia el almacén Mermas; no se puede vender).
   const [vista, setVista] = useState<'disponible' | 'merma'>('disponible');
   const [mermaOpen, setMermaOpen] = useState(false);
+  const [exportando, setExportando] = useState(false);
 
   // Filtro con/sin stock, persistente por usuario hasta que él lo cambie.
   const [stockFilter, setStockFilter] = useState<'todos' | 'con' | 'sin'>('todos');
@@ -56,6 +67,14 @@ export default function RutaStock() {
   }, {
     enabled: !!empresa?.id && !!almacenId,
   });
+
+  const { data: almacenesRuta } = useOfflineQuery('almacenes', {
+    empresa_id: empresa?.id,
+    id: almacenId,
+  }, {
+    enabled: !!empresa?.id && !!almacenId,
+  });
+  const almacenNombre = (almacenesRuta as { id: string; nombre?: string }[] ?? []).find(a => a.id === almacenId)?.nombre ?? 'Mi ruta';
 
   const { data: mermasRuta, isLoading: loadingMermas, refetch: refetchMermas } = useQuery({
     queryKey: ['ruta-mermas', empresa?.id, almacenId],
@@ -97,6 +116,57 @@ export default function RutaStock() {
     return 'text-foreground';
   };
 
+  // Exportar: todo lo que está a bordo (stock ≠ 0), sin importar el filtro de pantalla.
+  // «Impreso por» = usuario con la sesión abierta en este dispositivo.
+  const exportar = async (formato: 'ticket' | 'excel' | 'pdf') => {
+    if (!empresa || exportando) return;
+    setExportando(true);
+    try {
+      const ahora = new Date();
+      const lineas = lineasStockABordo(productosConStock);
+      const impresoPor = profile?.nombre || 'Usuario';
+      const fechaHora = fechaHoraImpresion(ahora);
+      const fileName = nombreArchivoStockABordo(almacenNombre, ahora);
+      if (formato === 'ticket') {
+        const documento = construirDocumentoStockABordo({
+          empresa: empresaToTicket(empresa), almacenNombre, impresoPor, fechaHora, lineas,
+        });
+        await printDocumentoTicket(documento, { ticketAncho: ticketAnchoEmpresa(empresa), titulo: 'Stock a bordo' });
+        return;
+      }
+      const { exportToExcel, generarPdfExport } = await import('@/lib/exportUtils');
+      const emp = empresa as { nombre: string; rfc?: string | null; email?: string | null; logo_url?: string | null; moneda?: string | null };
+      const opciones = {
+        fileName,
+        title: 'Stock a bordo',
+        subtitle: `Almacén: ${almacenNombre} · Impreso por: ${impresoPor} · ${fechaHora}`,
+        empresa: empresa.nombre,
+        empresaInfo: { nombre: emp.nombre, rfc: emp.rfc ?? null, email: emp.email ?? null, logo_url: emp.logo_url ?? null },
+        currencyCode: emp.moneda ?? null,
+        columns: COLUMNAS_STOCK_A_BORDO,
+        data: lineas,
+        totals: { cantidad: totalPiezas(lineas) },
+        filtros: [
+          { label: 'Almacén', value: almacenNombre },
+          { label: 'Impreso por', value: impresoPor },
+          { label: 'Fecha', value: fechaHora },
+        ],
+      };
+      if (formato === 'excel') {
+        await exportToExcel(opciones);
+        toast.success('Excel descargado');
+      } else {
+        const blob = await generarPdfExport(opciones);
+        const r = await compartirPdf(blob, `${fileName}.pdf`, 'Stock a bordo');
+        if (r === 'descargado') toast.success('PDF descargado');
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? `No se pudo exportar: ${err.message}` : 'No se pudo exportar');
+    } finally {
+      setExportando(false);
+    }
+  };
+
   const conStock = productosConStock.filter((p: any) => (p.stockRuta ?? 0) > 0).length;
   const sinStock = productosConStock.filter((p: any) => (p.stockRuta ?? 0) <= 0).length;
 
@@ -115,6 +185,24 @@ export default function RutaStock() {
       <div className="sticky top-0 z-10 bg-background px-3 pt-3 pb-2 border-b border-border">
         <div className="flex items-center justify-between mb-2 gap-2">
           <h1 className="text-[18px] font-bold text-foreground">Stock abordo</h1>
+          <div className="flex items-center gap-1.5">
+          {vista === 'disponible' && almacenId && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  disabled={exportando || isLoading}
+                  className="inline-flex items-center gap-1 rounded-lg border border-border text-foreground px-2.5 py-1.5 text-[11.5px] font-semibold active:scale-95 disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" /> {exportando ? 'Exportando…' : 'Exportar'}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => exportar('ticket')}><Receipt className="h-4 w-4 mr-2" /> Ticket</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportar('excel')}><FileSpreadsheet className="h-4 w-4 mr-2" /> Excel</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => exportar('pdf')}><FileText className="h-4 w-4 mr-2" /> PDF</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {canReportarMerma && almacenId && (
             <button
               onClick={() => setMermaOpen(true)}
@@ -123,6 +211,7 @@ export default function RutaStock() {
               <AlertTriangle className="h-3.5 w-3.5" /> Reportar merma
             </button>
           )}
+          </div>
         </div>
         {almacenId && (
           <div className="flex gap-0.5 bg-accent rounded-lg p-[3px] mb-2">

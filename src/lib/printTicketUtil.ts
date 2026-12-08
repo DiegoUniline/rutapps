@@ -1,6 +1,8 @@
 import { toast } from 'sonner';
-import { buildTicketHTML, type TicketData } from '@/lib/ticketHtml';
-import { buildEscPosBytes } from '@/lib/escpos';
+import { buildTicketHTML, documentoTicketHTML, type TicketData } from '@/lib/ticketHtml';
+import { buildEscPosBytes, buildEscPosBytesDocumento, type OpcionesEscPos } from '@/lib/escpos';
+import type { DocumentoTicket } from '@/lib/ticketLayout';
+import { columnasTicket } from '@/lib/ticketPdf';
 import { isBluetoothAvailable, connectPrinter, sendBytes, getConnectedPrinterName } from '@/lib/bluetoothPrinter';
 import { getAgentStatus, printAgentBytes, getAgentMargen } from '@/lib/desktopPrintAgent';
 
@@ -14,13 +16,42 @@ interface PrintOptions {
  */
 export async function printTicket(td: TicketData, opts: PrintOptions = {}) {
   const ticketAncho = opts.ticketAncho ?? '58';
+  await imprimirTermico({
+    ticketAncho,
+    bytes: (o) => buildEscPosBytes(td, o),
+    html: () => buildTicketHTML(td, { ticketAncho, forPrint: true }),
+    titulo: `Ticket ${td.folio}`,
+  });
+}
+
+/**
+ * Imprime cualquier documento de ticket (p. ej. stock a bordo) por el mismo camino
+ * que el ticket de venta: agente de escritorio, Bluetooth o diálogo del navegador.
+ */
+export async function printDocumentoTicket(documento: DocumentoTicket, opts: PrintOptions & { titulo: string }) {
+  const ticketAncho = opts.ticketAncho ?? '58';
+  await imprimirTermico({
+    ticketAncho,
+    bytes: (o) => buildEscPosBytesDocumento(documento, o),
+    html: () => documentoTicketHTML(documento, { columnas: columnasTicket(ticketAncho) }),
+    titulo: opts.titulo,
+  });
+}
+
+async function imprimirTermico(p: {
+  ticketAncho: string;
+  bytes: (o: OpcionesEscPos) => Promise<Uint8Array>;
+  html: () => string;
+  titulo: string;
+}) {
+  const { ticketAncho } = p;
 
   // ── 0) Escritorio: agente local Rutapp Impresora (cable/USB) ──
   const agent = await getAgentStatus();
   if (agent?.printer) {
     try {
       toast.loading(`Imprimiendo en ${agent.printer}…`, { id: 'agent-print' });
-      const escposBytes = await buildEscPosBytes(td, { ticketAncho: agent.ancho, logoMaxWidth: agent.ancho === '58' ? 160 : 192, margenIzqCols: getAgentMargen() });
+      const escposBytes = await p.bytes({ ticketAncho: agent.ancho, logoMaxWidth: agent.ancho === '58' ? 160 : 192, margenIzqCols: getAgentMargen() });
       await printAgentBytes(escposBytes);
       toast.success(`Impreso en ${agent.printer}`, { id: 'agent-print' });
       return;
@@ -37,7 +68,7 @@ export async function printTicket(td: TicketData, opts: PrintOptions = {}) {
       const printerName = getConnectedPrinterName();
       toast.loading(printerName ? `Imprimiendo en ${printerName}…` : 'Conectando impresora…', { id: 'bt-print' });
       const conn = await connectPrinter();
-      const escposBytes = await buildEscPosBytes(td, { ticketAncho });
+      const escposBytes = await p.bytes({ ticketAncho });
       await sendBytes(conn, escposBytes);
       toast.success(`Impreso en ${conn.device.name ?? 'impresora BLE'}`, { id: 'bt-print' });
       return;
@@ -60,7 +91,7 @@ export async function printTicket(td: TicketData, opts: PrintOptions = {}) {
 
 
   // ── 2) Fallback: browser print dialog ──
-  const html = buildTicketHTML(td, { ticketAncho, forPrint: true });
+  const html = p.html();
 
   // Iframe + print() del navegador (mismo HTML del modelo único; sin capturas)
   const iframe = document.createElement('iframe');
@@ -80,7 +111,7 @@ export async function printTicket(td: TicketData, opts: PrintOptions = {}) {
   }
 
   doc.open();
-  doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ticket ${td.folio}</title><style>@media print{@page{margin:0}body{margin:0}}</style></head><body>${html}</body></html>`);
+  doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${p.titulo}</title><style>@media print{@page{margin:0}body{margin:0}}</style></head><body>${html}</body></html>`);
   doc.close();
 
   // Wait for content to render, then print
@@ -93,7 +124,7 @@ export async function printTicket(td: TicketData, opts: PrintOptions = {}) {
     // Some browsers block iframe print — fallback to new window
     const win = window.open('', '_blank', 'width=420,height=600');
     if (win) {
-      win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ticket ${td.folio}</title><style>@media print{@page{margin:0}body{margin:0}}</style></head><body>${html}</body></html>`);
+      win.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${p.titulo}</title><style>@media print{@page{margin:0}body{margin:0}}</style></head><body>${html}</body></html>`);
       win.document.close();
       setTimeout(() => { win.focus(); win.print(); }, 300);
     } else {
