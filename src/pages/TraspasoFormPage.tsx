@@ -438,33 +438,15 @@ export default function TraspasoFormPage() {
         insert.almacen_destino_id = almacenDestinoId;
       }
 
-      if (isNew) {
-        const { data: traspaso, error } = await supabase
-          .from('traspasos')
-          .insert(insert)
-          .select('id')
-          .single();
-        if (error) throw error;
-
-        const { error: lErr } = await supabase.from('traspaso_lineas').insert(
-          validLines.map(l => ({ traspaso_id: traspaso.id, producto_id: l.producto_id, cantidad: l.cantidad }))
-        );
-        if (lErr) throw lErr;
-        return traspaso;
-      } else {
-        const { error } = await supabase
-          .from('traspasos')
-          .update(insert as any)
-          .eq('id', id!);
-        if (error) throw error;
-
-        await supabase.from('traspaso_lineas').delete().eq('traspaso_id', id!);
-        const { error: lErr } = await supabase.from('traspaso_lineas').insert(
-          validLines.map(l => ({ traspaso_id: id!, producto_id: l.producto_id, cantidad: l.cantidad }))
-        );
-        if (lErr) throw lErr;
-        return { id };
-      }
+      // Una sola operación en el servidor (encabezado + productos), como entregas:
+      // nunca queda el traspaso a medias ni se puede confirmar entre pasos (TRA-1828).
+      const { data, error } = await supabase.rpc('guardar_traspaso' as any, {
+        p_traspaso_id: isNew ? null : id!,
+        p_traspaso: insert,
+        p_lineas: validLines,
+      });
+      if (error) throw error;
+      return { id: (data as { id: string } | null)?.id ?? id! };
     },
     onSuccess: (result) => {
       toast.success('Traspaso guardado');
@@ -479,6 +461,8 @@ export default function TraspasoFormPage() {
   // Confirm mutation — single RPC call instead of ~50 sequential HTTP requests
   const confirmarMut = useMutation({
     mutationFn: async () => {
+      // Si hay cambios sin guardar, primero se guardan (y se espera) y luego se confirma.
+      if (dirty) await saveMut.mutateAsync();
       const { error } = await supabase.rpc('confirmar_traspaso', {
         p_traspaso_id: id!,
         p_user_id: user!.id,
@@ -560,8 +544,7 @@ export default function TraspasoFormPage() {
   const handleDelete = async () => {
 
     if (!id || !await confirmAsync('¿Eliminar este traspaso?')) return;
-    const { error: eLin } = await supabase.from('traspaso_lineas').delete().eq('traspaso_id', id);
-    if (eLin) { toast.error(eLin.message); return; }
+    // Un solo borrado: la BD elimina en cascada sus productos y lotes (nunca queda a medias).
     const { error } = await supabase.from('traspasos').delete().eq('id', id);
     if (error) { toast.error(error.message); return; }
     toast.success('Traspaso eliminado');
@@ -578,6 +561,9 @@ export default function TraspasoFormPage() {
     || vendedorOpts.find(v => v.value === vendedorOrigenId)?.label || '';
   const destinoLabel = almacenOpts.find(a => a.value === almacenDestinoId)?.label
     || vendedorOpts.find(v => v.value === vendedorDestinoId)?.label || '';
+
+  // Mientras se guarda, confirma o cancela no se puede lanzar otra acción.
+  const ocupado = saveMut.isPending || confirmarMut.isPending || cancelarMut.isPending || autoSaving;
 
   const pedirCancelar = () => setConfirmDialog({
     open: true, action: 'cancelar',
@@ -605,12 +591,12 @@ export default function TraspasoFormPage() {
             estado={!isNew ? { texto: STATUS_LABELS[status]?.label ?? estadoPildora(status).pildora, tono: estadoPildora(status).tono } : null}
             subtitulo={!isNew ? TIPO_LABELS[tipo] : undefined}
             principales={[
-              ...(!readOnly ? [{ key: 'guardar', label: 'Guardar', icon: Save, onClick: () => saveMut.mutate(), cargando: saveMut.isPending }] : []),
-              ...(!isNew && status === 'borrador' ? [{ key: 'confirmar', label: 'Confirmar', icon: Check, onClick: pedirConfirmar, disabled: confirmarMut.isPending }] : []),
+              ...(!readOnly ? [{ key: 'guardar', label: 'Guardar', icon: Save, onClick: () => saveMut.mutate(), cargando: saveMut.isPending, disabled: ocupado }] : []),
+              ...(!isNew && status === 'borrador' ? [{ key: 'confirmar', label: 'Confirmar', icon: Check, onClick: pedirConfirmar, disabled: ocupado }] : []),
             ]}
             menu={[
               ...(!isNew ? [{ key: 'pdf', label: 'PDF', icon: FileText, onClick: handleGenerarPdf }] : []),
-              ...(!isNew && status !== 'cancelado' ? [{ key: 'cancelar', label: 'Cancelar traspaso', icon: Ban, destructiva: true, separar: true, disabled: cancelarMut.isPending, onClick: pedirCancelar }] : []),
+              ...(!isNew && status !== 'cancelado' ? [{ key: 'cancelar', label: 'Cancelar traspaso', icon: Ban, destructiva: true, separar: true, disabled: ocupado, onClick: pedirCancelar }] : []),
               ...(!isNew && status === 'borrador' ? [{ key: 'eliminar', label: 'Eliminar borrador', icon: Trash2, destructiva: true, onClick: handleDelete }] : []),
             ]}
           />
@@ -633,7 +619,7 @@ export default function TraspasoFormPage() {
         <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 max-w-full ml-auto">
           <MasAccionesMovil acciones={[
             ...(!isNew ? [{ key: 'pdf', label: 'PDF', icon: FileText, onClick: handleGenerarPdf }] : []),
-            ...(!isNew && status !== 'cancelado' ? [{ key: 'cancelar', label: 'Cancelar traspaso', icon: Ban, destructiva: true, separar: true, disabled: cancelarMut.isPending, onClick: () => setConfirmDialog({
+            ...(!isNew && status !== 'cancelado' ? [{ key: 'cancelar', label: 'Cancelar traspaso', icon: Ban, destructiva: true, separar: true, disabled: ocupado, onClick: () => setConfirmDialog({
               open: true, action: 'cancelar',
               title: 'Cancelar traspaso',
               description: status === 'confirmado'
@@ -643,7 +629,7 @@ export default function TraspasoFormPage() {
             ...(!isNew && status === 'borrador' ? [{ key: 'eliminar', label: 'Eliminar borrador', icon: Trash2, destructiva: true, onClick: handleDelete }] : []),
           ]} />
           {!readOnly && (
-            <button onClick={() => saveMut.mutate()} disabled={saveMut.isPending} className="btn-odoo-primary">
+            <button onClick={() => saveMut.mutate()} disabled={ocupado} className="btn-odoo-primary">
               <Save className="h-3.5 w-3.5" /> Guardar
             </button>
           )}
@@ -654,7 +640,7 @@ export default function TraspasoFormPage() {
                 title: 'Confirmar traspaso',
                 description: '¿Confirmar este traspaso? Se moverá el stock del origen al destino.',
               })}
-              disabled={confirmarMut.isPending}
+              disabled={ocupado}
               className="btn-odoo-primary"
             >
               <Check className="h-3.5 w-3.5" /> Confirmar
@@ -669,7 +655,7 @@ export default function TraspasoFormPage() {
                   ? '¿Cancelar este traspaso? Se revertirá todo el stock movido.'
                   : '¿Cancelar este traspaso?',
               })}
-              disabled={cancelarMut.isPending}
+              disabled={ocupado}
               className="btn-odoo-danger max-sm:hidden"
             >
               <Ban className="h-3.5 w-3.5" /> Cancelar
