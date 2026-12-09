@@ -307,9 +307,10 @@ Deno.serve(async (req) => {
     if (!sa) throw new Error("No autorizado — solo super admin");
 
     const url = new URL(req.url);
-    const action = url.searchParams.get("action");
     let body: any = {};
     try { body = await req.json(); } catch (_) {}
+    // La acción llega en la URL (?action=) o en el cuerpo (supabase.functions.invoke).
+    const action = url.searchParams.get("action") || (typeof body?.action === "string" ? body.action : null);
 
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
 

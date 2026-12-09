@@ -760,6 +760,29 @@ Deno.serve(async (req) => {
 
 
 
+    // Factura anulada en Stripe → se cancela aquí (nunca una ya pagada) y se detienen sus reintentos.
+    if (event.type === "invoice.voided") {
+      const invoice = event.data.object as Stripe.Invoice;
+      const { data: canceladas, error: voidErr } = await supabase
+        .from("facturas")
+        .update({ estado: "cancelada", fecha_pago: null })
+        .eq("stripe_invoice_id", invoice.id)
+        .not("estado", "in", "(pagada,cancelada)")
+        .select("id");
+      if (voidErr) throw voidErr;
+      const { error: retryErr } = await supabase
+        .from("cobro_reintentos")
+        .update({
+          estado: "procesado",
+          ultimo_error: "Detenido: factura anulada en Stripe",
+          procesado_at: new Date().toISOString(),
+        })
+        .eq("stripe_invoice_id", invoice.id)
+        .eq("estado", "pendiente");
+      if (retryErr) console.error("[STRIPE-WEBHOOK] Stop retries on void failed:", retryErr);
+      log("Invoice voided", { invoice: invoice.id, canceladas: canceladas?.length ?? 0 });
+    }
+
     if (event.type === "customer.subscription.deleted") {
       const sub = event.data.object as Stripe.Subscription;
       const empresa_id = sub.metadata?.empresa_id;
