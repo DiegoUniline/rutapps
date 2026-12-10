@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { EntityMultiSelect } from '@/components/reportes/EntityMultiSelect';
+import { DateRangePicker } from '@/components/shared/DateRangePicker';
 import { buildConcentradoReport, getOrderRoutes, UNASSIGNED, type ReportGrouping } from '@/lib/concentradoReport';
 import { fetchConcentradoReport, type ConcentradoReportFilters } from '@/lib/concentradoReportData';
 
@@ -18,8 +19,20 @@ const STATUS_LABELS: Record<string, string> = {
   borrador: 'Borrador', confirmado: 'Confirmado / Por surtir', entregado: 'Surtido / Entregado',
   facturado: 'Facturado', cancelado: 'Cancelado',
 };
+const STATUS_DEFAULT = ['confirmado', 'entregado', 'facturado'];
 
-export default function ConcentradoReportDialog({ filters, empresa, initialSellerIds, onClose }: Props) {
+export default function ConcentradoReportDialog({ filters: initialFilters, empresa, initialSellerIds, onClose }: Props) {
+  // Filtros propios del reporte: parten de los de la pantalla y se ajustan aquí sin cambiar la pantalla.
+  const [fechaField, setFechaField] = useState(initialFilters.fechaField);
+  const [desde, setDesde] = useState(initialFilters.desde);
+  const [hasta, setHasta] = useState(initialFilters.hasta);
+  const [statusSel, setStatusSel] = useState<string[]>(initialFilters.statuses);
+  const toggleStatus = (value: string) =>
+    setStatusSel(prev => prev.includes(value) ? prev.filter(s => s !== value) : [...prev, value]);
+  const filters = useMemo(() => ({
+    ...initialFilters, fechaField, desde, hasta,
+    statuses: statusSel.length ? Object.keys(STATUS_LABELS).filter(s => statusSel.includes(s)) : STATUS_DEFAULT,
+  }), [initialFilters, fechaField, desde, hasta, statusSel]);
   const [grouping, setGrouping] = useState<ReportGrouping>('general');
   const [routeIds, setRouteIds] = useState<string[]>([]);
   const [sellerIds, setSellerIds] = useState(initialSellerIds);
@@ -58,7 +71,6 @@ export default function ConcentradoReportDialog({ filters, empresa, initialSelle
   const failure = error ? (error instanceof Error ? error.message : 'No se pudieron cargar los pedidos.') : report.error;
   const busy = isFetching || !!exporting;
   const fechaLabel = filters.fechaField === 'fecha_entrega' ? 'Fecha de entrega' : 'Fecha de levantamiento';
-  const formatDate = (value: string) => value ? value.split('-').reverse().join('/') : 'Sin límite';
   const statusLabel = filters.statuses.map(s => STATUS_LABELS[s] || s).join(', ');
 
   const exportReport = async (format: 'pdf' | 'excel') => {
@@ -89,12 +101,39 @@ export default function ConcentradoReportDialog({ filters, empresa, initialSelle
           <DialogTitle>Reporte de surtido</DialogTitle>
           <DialogDescription>Concentra los productos de todos los pedidos del rango y prepara tu hoja de carga.</DialogDescription>
         </DialogHeader>
-        <div className="rounded-lg border bg-muted/20 p-3 text-xs space-y-1">
-          <p><strong>{fechaLabel}:</strong> {formatDate(filters.desde)} al {formatDate(filters.hasta)}</p>
-          <p><strong>Estado:</strong> {statusLabel}</p>
-          <p><strong>Documentos:</strong> {filters.tipo === 'todos' ? 'Pedidos y ventas directas' : filters.tipo === 'pedido' ? 'Solo pedidos' : 'Solo ventas directas'}</p>
-        </div>
         <fieldset disabled={busy} className="space-y-4 disabled:opacity-60">
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="text-xs font-medium space-y-1">
+              <span>Filtrar por</span>
+              <div className="flex gap-1 bg-muted/30 border border-border rounded-md p-0.5 w-fit">
+                {([['fecha', 'Fecha de levantamiento'], ['fecha_entrega', 'Fecha de entrega']] as const).map(([value, label]) => (
+                  <button key={value} type="button" onClick={() => setFechaField(value)} aria-pressed={fechaField === value}
+                    className={`text-xs px-2.5 py-1 rounded ${fechaField === value ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-muted/60'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="text-xs font-medium space-y-1">
+              <span>{fechaLabel}</span>
+              <DateRangePicker from={desde} to={hasta} onChange={(f, t) => { setDesde(f); setHasta(t); }} className="w-full" />
+            </div>
+          </div>
+          <div className="text-xs font-medium space-y-1">
+            <span>Estado del pedido</span>
+            <div className="flex flex-wrap gap-1.5">
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <button key={value} type="button" onClick={() => toggleStatus(value)} aria-pressed={statusSel.includes(value)}
+                  className={`text-xs px-2.5 py-1 rounded-full border transition ${statusSel.includes(value) ? 'bg-primary text-primary-foreground border-primary' : 'bg-card text-foreground border-border hover:bg-muted/40'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] font-normal text-muted-foreground">
+              {statusSel.length ? `Incluye: ${statusLabel}.` : `Sin selección se incluyen: ${statusLabel}.`}
+              {' '}Documentos: {filters.tipo === 'todos' ? 'pedidos y ventas directas' : filters.tipo === 'pedido' ? 'solo pedidos' : 'solo ventas directas'}.
+            </p>
+          </div>
           <div className="grid sm:grid-cols-2 gap-3">
             <EntityMultiSelect label="Filtrar por ruta asignada" options={options.routes} value={routeIds} onChange={setRouteIds} placeholder="Todas las rutas" loading={isFetching} />
             <EntityMultiSelect label="Filtrar por vendedor" options={options.sellers} value={sellerIds} onChange={setSellerIds} placeholder="Todos los vendedores" loading={isFetching} />
