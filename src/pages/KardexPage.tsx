@@ -141,6 +141,14 @@ export default function KardexPage() {
   }, { replace: true });
   const setFechaDesde = (v: string) => updateParam('fd', v);
   const setFechaHasta = (v: string) => updateParam('fh', v);
+  // Rango en UNA sola actualización: setSearchParams parte de los parámetros del render,
+  // y dos llamadas seguidas perdían «desde» (volvía a los 90/30 días por omisión).
+  const setRangoFechas = (desde: string, hasta: string) => setSearchParams(prev => {
+    const next = new URLSearchParams(prev);
+    if (desde) next.set('fd', desde); else next.delete('fd');
+    if (hasta) next.set('fh', hasta); else next.delete('fh');
+    return next;
+  }, { replace: true });
   const setFilterTipo = (v: string) => updateParam('ft', v === 'todos' ? '' : v);
   const setSearch = (v: string) => updateParam('q', v);
   const setLoteId = (v: string) => updateParam('lote', v);
@@ -329,7 +337,7 @@ export default function KardexPage() {
             onClearFilters={() => { setFilterTipo('todos'); setLoteId(''); setSearch(''); }}
             dateFrom={fechaDesde}
             dateTo={fechaHasta}
-            onDateRangeChange={(f, t) => { setFechaDesde(f); setFechaHasta(t); }}
+            onDateRangeChange={setRangoFechas}
             onDateFromChange={setFechaDesde}
             onDateToChange={setFechaHasta}
           />
@@ -468,7 +476,7 @@ export default function KardexPage() {
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input placeholder="Buscar referencia/notas..." className="pl-8 h-8 text-[12px]" value={search} onChange={e => setSearch(e.target.value)} />
             </div>
-            <DateRangePicker from={fechaDesde} to={fechaHasta} onChange={(f, t) => { setFechaDesde(f); setFechaHasta(t); }} />
+            <DateRangePicker from={fechaDesde} to={fechaHasta} onChange={setRangoFechas} />
             <select
               className="h-8 text-[12px] border border-border rounded px-2 bg-background"
               value={filterTipo}
