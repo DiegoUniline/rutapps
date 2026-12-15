@@ -231,9 +231,11 @@ function getExportConfig(tab: ReportTab, data: any, desde: string, hasta: string
 export default function ReportesPage() {
   const { empresa } = useAuth();
   const now = new Date();
-  const mesActual = now.toISOString().slice(0, 7);
+  // Mes actual en hora local (toISOString usa UTC y de noche cambiaba de día/mes).
+  const mesActual = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const ultimoDia = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const [desde, setDesde] = useState(mesActual + '-01');
-  const [hasta, setHasta] = useState(new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0]);
+  const [hasta, setHasta] = useState(`${mesActual}-${String(ultimoDia).padStart(2, '0')}`);
   const [selectedVendedores, setSelectedVendedores] = useState<string[]>([]);
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [tipoFilter, setTipoFilter] = useState<'' | 'pedido' | 'venta_directa'>('');
