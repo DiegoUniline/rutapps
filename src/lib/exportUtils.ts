@@ -59,9 +59,13 @@ export interface ExportOptions {
 }
 
 // ─── Format Helpers ─────────────────────────────────────────────
-const fmtDateDDMMYYYY = (value: any): string => {
+export const fmtDateDDMMYYYY = (value: any): string => {
   if (!value) return '';
   const s = String(value);
+  // Fecha sin hora (AAAA-MM-DD): se muestra tal cual. `new Date()` la toma como
+  // medianoche UTC y en México la recorría un día atrás (1/dic → 30/nov).
+  const soloFecha = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (soloFecha) return `${soloFecha[3]}/${soloFecha[2]}/${soloFecha[1]}`;
   const hasTime = /T\d{2}:\d{2}/.test(s);
   const d = new Date(s);
   if (isNaN(d.getTime())) return s;
