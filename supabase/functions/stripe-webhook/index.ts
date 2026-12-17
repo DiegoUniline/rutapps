@@ -2,7 +2,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { acreditarTimbresCheckout, acreditarTimbresFacturaPagada } from "../_shared/timbres.ts";
 import { notifyBillingEvent } from "../_shared/billing-notify-utils.ts";
-import { invoiceAffectsSubscription, invoiceMetadataPeriod } from "../_shared/billing-safety.ts";
+import { filasACancelarPorStripe, invoiceAffectsSubscription, invoiceMetadataPeriod } from "../_shared/billing-safety.ts";
 import { claveIdempotencia } from "../_shared/stripeIdempotency.ts";
 
 const corsHeaders = {
@@ -785,9 +785,26 @@ Deno.serve(async (req) => {
 
     if (event.type === "customer.subscription.deleted") {
       const sub = event.data.object as Stripe.Subscription;
-      const empresa_id = sub.metadata?.empresa_id;
+      const empresa_id = sub.metadata?.empresa_id || null;
+      // Se busca por el id de la suscripción (aunque falte la metadata) y por la empresa;
+      // nunca se cancela una fila que ya está ligada a OTRA suscripción (p. ej. reemplazo D-017).
+      const { data: porSub, error: errSub } = await supabase
+        .from("subscriptions")
+        .select("id, empresa_id, stripe_subscription_id")
+        .eq("stripe_subscription_id", sub.id);
+      if (errSub) throw errSub;
+      let filas = porSub ?? [];
       if (empresa_id) {
-        await supabase
+        const { data: porEmpresa, error: errEmp } = await supabase
+          .from("subscriptions")
+          .select("id, empresa_id, stripe_subscription_id")
+          .eq("empresa_id", empresa_id);
+        if (errEmp) throw errEmp;
+        filas = filas.concat(porEmpresa ?? []);
+      }
+      const ids = filasACancelarPorStripe(filas, sub.id, empresa_id);
+      if (ids.length > 0) {
+        const { error: errUpd } = await supabase
           .from("subscriptions")
           .update({
             status: "cancelled",
@@ -795,9 +812,10 @@ Deno.serve(async (req) => {
             acceso_bloqueado: true,
             updated_at: new Date().toISOString(),
           })
-          .eq("empresa_id", empresa_id);
-        log("Subscription cancelled", { empresa_id });
+          .in("id", ids);
+        if (errUpd) throw errUpd;
       }
+      log("Subscription cancelled", { stripe_subscription: sub.id, empresa_id, filas: ids.length });
     }
 
     return new Response(JSON.stringify({ received: true }), {

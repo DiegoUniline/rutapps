@@ -77,3 +77,59 @@ export function invoiceMetadataPeriod(metadata: BillingMetadata): { inicio: stri
   const fin = normalizeDatePart(metadata?.periodo_fin);
   return inicio && fin ? { inicio, fin } : null;
 }
+
+// ── Suscripción cancelada en Stripe ──────────────────────────────────────────────
+// Caso Distribuciones Renee (2026-12): cancelada en Stripe el 4/nov y activa en RutApp
+// hasta el 17/dic. Caso DSMART: RutApp ligada a una suscripción cancelada mientras otra
+// del mismo cliente sigue vigente (NO se debe cancelar).
+
+const STRIPE_SUB_TERMINADA = new Set(["canceled", "incomplete_expired"]);
+
+export function stripeSubTerminada(status: string | null | undefined): boolean {
+  return STRIPE_SUB_TERMINADA.has(String(status || ""));
+}
+
+export type AccionSubCancelada =
+  | { accion: "nada" }
+  | { accion: "cancelar" }
+  | { accion: "alertar"; motivo: string };
+
+/**
+ * Qué hacer en RutApp cuando la suscripción ligada ya terminó en Stripe.
+ * - Otra suscripción del mismo cliente sigue vigente → solo alertar (vínculo viejo).
+ * - Pago manual (es_manual) → solo alertar (no se automatiza el bloqueo de manuales).
+ * - Si no → cancelar y bloquear (igual que customer.subscription.deleted).
+ */
+export function accionSuscripcionCanceladaEnStripe(input: {
+  ligadaId: string;
+  ligadaStatus: string | null | undefined;
+  otrasDelCliente: { id: string; status: string | null | undefined }[];
+  esManual: boolean;
+}): AccionSubCancelada {
+  if (!stripeSubTerminada(input.ligadaStatus)) return { accion: "nada" };
+  const vigente = input.otrasDelCliente.find(s => s.id !== input.ligadaId && !stripeSubTerminada(s.status));
+  if (vigente) {
+    return { accion: "alertar", motivo: `Ligada a ${input.ligadaId}, cancelada en Stripe; el cliente tiene vigente ${vigente.id}. Corregir el vínculo.` };
+  }
+  if (input.esManual) {
+    return { accion: "alertar", motivo: `Suscripción ${input.ligadaId} cancelada en Stripe y la empresa sigue activa (pago manual: no se cancela sola). Revisar.` };
+  }
+  return { accion: "cancelar" };
+}
+
+/**
+ * Filas de RutApp que cancela un customer.subscription.deleted: la ligada a ESA suscripción,
+ * o la de la empresa de la metadata solo si no tiene otra suscripción ligada.
+ */
+export function filasACancelarPorStripe(
+  filas: { id: string; empresa_id: string; stripe_subscription_id: string | null }[],
+  stripeSubId: string,
+  empresaMetadata: string | null | undefined,
+): string[] {
+  const ids = new Set<string>();
+  for (const f of filas) {
+    if (f.stripe_subscription_id === stripeSubId) ids.add(f.id);
+    else if (!f.stripe_subscription_id && empresaMetadata && f.empresa_id === empresaMetadata) ids.add(f.id);
+  }
+  return Array.from(ids);
+}
