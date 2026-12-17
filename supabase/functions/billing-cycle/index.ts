@@ -1,6 +1,7 @@
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { claveIdempotencia, idStripe } from "../_shared/stripeIdempotency.ts";
+import { accionSuscripcionCanceladaEnStripe, stripeSubTerminada } from "../_shared/billing-safety.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -541,7 +542,7 @@ Deno.serve(async (req) => {
     if (stripe) {
       const { data: stripeSubs } = await supabase
         .from("subscriptions")
-        .select("id, empresa_id, max_usuarios, stripe_subscription_id, plan_id, legacy_pricing")
+        .select("id, empresa_id, max_usuarios, stripe_subscription_id, plan_id, legacy_pricing, es_manual")
         .not("stripe_subscription_id", "is", null)
         .in("status", ["active", "past_due", "gracia"]);
 
@@ -570,6 +571,42 @@ Deno.serve(async (req) => {
           const qty = Math.max(minQty, realUsers);
 
           const stripeSub = await stripe.subscriptions.retrieve(sub.stripe_subscription_id);
+
+          // Suscripción ya terminada en Stripe y activa en RutApp (caso Distribuciones Renee).
+          if (stripeSubTerminada(stripeSub.status)) {
+            const customerId = idStripe(stripeSub.customer);
+            const otras = customerId
+              ? (await stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })).data
+                  .map((s) => ({ id: s.id, status: s.status }))
+              : [];
+            const decision = accionSuscripcionCanceladaEnStripe({
+              ligadaId: stripeSub.id,
+              ligadaStatus: stripeSub.status,
+              otrasDelCliente: otras,
+              esManual: sub.es_manual === true,
+            });
+            if (decision.accion === "cancelar") {
+              const { error: errCancel } = await supabase.from("subscriptions").update({
+                status: "cancelled",
+                acceso_bloqueado: true,
+                cancel_at_period_end: false,
+                stripe_sync_error: null,
+                stripe_sync_error_at: null,
+                updated_at: now.toISOString(),
+              }).eq("id", sub.id);
+              if (errCancel) throw errCancel;
+              log("Subscription cancelled (canceled in Stripe)", { empresa: sub.empresa_id, stripe: stripeSub.id });
+            } else if (decision.accion === "alertar") {
+              const { error: errAlert } = await supabase.from("subscriptions").update({
+                stripe_sync_error: decision.motivo.slice(0, 500),
+                stripe_sync_error_at: now.toISOString(),
+              }).eq("id", sub.id);
+              if (errAlert) throw errAlert;
+              log("Linked subscription canceled in Stripe", { empresa: sub.empresa_id, motivo: decision.motivo });
+            }
+            continue;
+          }
+
           let stripeWasUpdated = false;
 
           if (isNewPlan && planRow.stripe_price_id_extra) {
