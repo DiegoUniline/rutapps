@@ -26,7 +26,7 @@ import { SALDO_FAVOR_METODO } from '@/lib/saldoFavor';
 import { resolveProductPricing, type ProductForPricing, type TarifaLineaRule } from '@/lib/priceResolver';
 import { buildSalePricingSnapshot, calculateSaleLineAmounts } from '@/lib/salePricing';
 import { fetchAllPages } from '@/lib/supabasePaginate';
-import { saldoVentaTrasEditar } from '@/lib/ventaEditBalance';
+import { saldoVentaTrasEditar, saldoCobrableVenta } from '@/lib/ventaEditBalance';
 import { resolvePublicGeneralClientId } from '@/lib/publicGeneralClient';
 import { useExcedentePrompt } from '@/components/venta/ExcedenteDialog';
 import { useCancelarPagoPrompt } from '@/components/venta/CancelarPagoDialog';
@@ -249,7 +249,8 @@ export function useVentaDetalle() {
   const saldoPendienteOtras = ventasPendientesCredito ?? 0;
   const creditoDisponible = clienteData ? (clienteData.limite_credito ?? 0) - saldoPendienteOtras : 0;
   const excedeCredito = editCondicion === 'credito' && editTotals.total > creditoDisponible;
-  const saldoActual = roundMoney(venta?.saldo_pendiente ?? 0);
+  // Sin señal la venta local puede decir saldo = total aunque su cobro ya esté en el teléfono.
+  const saldoActual = saldoCobrableVenta(venta as any, pagosVenta as any[] | undefined);
   const totalAplicarOtras = roundMoney(cuentasPendientes.reduce((s, c) => s + c.montoAplicar, 0));
   const totalACobrar = roundMoney(montoAplicarActual + totalAplicarOtras);
   const montoRecibidoNum = roundMoney(parseFloat(montoRecibido) || 0);
@@ -625,6 +626,11 @@ export function useVentaDetalle() {
       toast.error(`Saldo a favor insuficiente. Disponible: ${fmt(saldoFavorDisp)}`);
       return;
     }
+    // Nunca aplicar más que el saldo cobrable (sin señal: descuenta lo ya cobrado en el teléfono).
+    if (montoAplicarActual > saldoActual + 0.01) {
+      toast.error(`Esta venta ya no tiene ese saldo pendiente. Saldo: ${fmt(saldoActual)}`);
+      return;
+    }
     if (cobrarRef.current) return;   // ya hay un cobro en curso → ignora el doble-toque
     cobrarRef.current = true;
     setSaving(true);
@@ -750,7 +756,7 @@ export function useVentaDetalle() {
       setTicketData({ monto: roundMoney(totalACobrar), cambio: roundMoney(cambio), metodo: metodoPago, folio: venta.folio ?? 'Sin folio', fecha: new Date().toLocaleString('es-MX'), aplicaciones: ticketApps });
       setView('ticket');
       toast.success(online ? '¡Cobro registrado!' : 'Cobro guardado localmente, se sincronizará');
-      ['venta', 'ruta-ventas', 'ruta-stats', 'ventas', 'ruta-cuentas-pendientes', 'ruta-entrega-detalle', 'ruta-entrega-venta', 'entregas', 'entregas-list', 'ruta-entregas', 'logistica-pedidos'].forEach(k => queryClient.invalidateQueries({ queryKey: [k === 'venta' ? 'venta' : k, ...(k === 'venta' ? [id] : [])] }));
+      ['venta', 'ruta-ventas', 'ruta-stats', 'ventas', 'ruta-cuentas-pendientes', 'ruta-entrega-detalle', 'ruta-entrega-venta', 'entregas', 'entregas-list', 'ruta-entregas', 'logistica-pedidos', 'ruta-venta-pagos'].forEach(k => queryClient.invalidateQueries({ queryKey: [k === 'venta' ? 'venta' : k, ...(k === 'venta' ? [id] : [])] }));
     } catch (err: any) { toast.error(err.message); } finally { setSaving(false); cobrarRef.current = false; }
   };
 
