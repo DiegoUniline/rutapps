@@ -1,7 +1,7 @@
 # Estado del proyecto — DOCUMENTO VIVO
 > Se lee al iniciar cada sesión. Se actualiza tras decisiones confirmadas o cambios verificados (no por consultas).
 
-**Última actualización:** 2026-12-04 · **Agente:** desarrollador (D-073 tareas comerciales R1)
+**Última actualización:** 2026-11-23 · **Agente:** desarrollador (D-064 Fase 4: monitoreo interno + correo)
 
 ## Dónde vamos
 - **Paso:** Operación / evolución — sistema en producción (no aplica Vuelta 0)
@@ -12,7 +12,6 @@
 - **Siguiente paso exacto:** QUITAR el permiso temporal `ventas.eliminar` de los vendedores de Dylan y GAMA en cuanto descarten VTA-1285/1286 y VTA-7264 en Pendientes (filas en bitácora 2026-11-24). Fase 4 ([D-064](./decisiones.md#d-064)) publicada y verificada 11/11: falta capturar destinatarios en Super Admin → Salud y comprobar `CRON_SECRET` y `RESEND_API_KEY` en Edge Functions → Secrets. D-065 (reenvío idempotente de pagos) publicada 3/3. Paginación con orden estable publicada (Tampico). Cómputo subido a Medium 2026-11-24. Revisar mañana 9:00 CDMX: timeouts y 5xx tras Medium. Pendientes: webhook Stripe, fotos de Storage, rotar contraseña BD; datos viejos sin corregir ([D-052](./decisiones.md#d-052)). Después: revisión del dueño de F1/F2, F3 y D-051.
 
 ## Decisiones recientes (últimas 10)
-- [D-073](./decisiones.md#d-073) 2026-12-04 · Tareas comerciales «Mi día» en Super Admin (R1): reglas automáticas (demo nueva, sin productos, sin uso, por vencer, primer pago, rechazo, riesgo, cancelación). Migración `20261204010000` pendiente de aplicar.
 - [D-064](./decisiones.md#d-064) 2026-11-23 · Monitoreo «Interno + correo»: errores de la app y salud de celulares en Supabase (Super Admin → Salud), alertas horarias por correo (Resend) solo con lo nuevo; cursor de sync por empresa. Migración `20261123090000` pendiente de aplicar.
 - [D-063](./decisiones.md#d-063) 2026-11-23 · «Editar venta»: fecha de entrega y almacén editables; al cambiar almacén el stock vuelve al anterior y sale del nuevo (bloqueado con entregas activas). Migración `20261123080000` pendiente de aplicar.
 - [D-062](./decisiones.md#d-062) 2026-11-23 · Botón «Convertir a venta directa» en pedidos (borrador/confirmado, sin entregas activas): descuenta stock del almacén elegido y abre el cobro si queda saldo. Migración `20261123070000` pendiente de aplicar.
@@ -41,12 +40,8 @@
 - (D-060) Alinear a la misma base: pestaña Equipo, avance de Metas, PDF programado de Reportes generales (edge function) y Resumen/Ventas del reporte si se quiere que «Ventas» del Resumen coincida con la base de utilidad.
 
 ## Pendientes / bloqueos
-<<<<<<< HEAD
 - D-067 aplicada 2026-11-25: el saldo de un pedido «a lo entregado» nace al generar la entrega (sin recálculo masivo). Dueño: los saldos previos se dejan como están (PED-5021/PED-5031 de MG y 47 pedidos sin entrega). 💡 Pendiente: el pedido nuevo nace con saldo = total hasta que se genera su entrega.
 - Recuperación base vieja: **APLICADA 2026-11-25** (153 ventas $192,996.51 con la 2.ª carga de 5 pedidos GLOBAL TRADE, 107 cobros, 238 visitas, 11 entregas, 5 clientes; 15 recapturadas y 63 cobros/7 entregas en conflicto, no insertados). Reporte y folios finales en `docs/sql/2026-11-25_recuperar_base_vieja.md`. Falta: ❓ del dueño (recapturas, PED-7576 $260, inventario negativo, diferencias GLOBAL TRADE).
-=======
-- D-067 aplicada 2026-11-25: el saldo de un pedido «a lo entregado» nace al generar la entrega (sin recálculo masivo). Pendiente del dueño: PED-5021/PED-5031 (MG) y 47 pedidos sin entrega con saldo = total.
->>>>>>> bd91e44b2e7bf594c7a37eaa410ea30a0abeda3c
 - D-063: aplicar en producción `supabase/migrations/20261123080000_d063_editar_venta_almacen_fecha_entrega.sql` (subir a `main` la aplica; requiere `CONFIRMO`) y después correr `docs/sql/2026-11-23_verificar_d063.sql` (termina en RAISE: no deja datos; esperado 12/12). Front y migración deben salir juntos: con la función anterior el almacén y la fecha de entrega se ignoran sin error. Visto sin tocar: con solo `cambiar_precio` (sin `ventas·editar`) `editar_venta` ya deja cambiar cliente/fecha/vendedor del encabezado; ahora también la fecha de entrega (el almacén no).
 - D-062: aplicar en producción `supabase/migrations/20261123070000_d062_convertir_pedido_a_venta.sql` (requiere `CONFIRMO`) y después correr `docs/sql/2026-11-23_verificar_d062.sql` (termina en RAISE: no deja datos); hasta aplicarla el botón responde «función no encontrada». ❓ Fecha de la venta convertida (se conserva la del pedido; con D-060 cuenta en ese día).
 - D-061: APLICADA en producción 2026-11-23 (`CONFIRMO publicar pedidos sin entregas`); probada en Postgres local (inicialización, costo/top/evolución con y sin ajuste, autorización, permisos, reaplicable). La lista de empresas en true se calcula al aplicarla (últimos 90 días). Tras aplicarla, regenerar `types.ts` (la columna se lee con cast en `useAjusteVentasRealizadas.ts`). Visto sin tocar: la política RLS «Users can update their empresa» deja actualizar `empresas` a cualquier usuario de la empresa (el permiso `configuracion.general` solo se valida en la UI).

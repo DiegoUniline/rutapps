@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import { Shield, LogOut, BarChart3, Building2, CreditCard, Receipt, MessageCircle, Bell, ArrowLeft, BanknoteIcon, Megaphone, UserX, Ticket, Radio, Database, Calculator, ShieldAlert, Handshake, ShieldCheck, Bot, Sparkles, Menu, Wallet, FlaskConical, ChevronDown, ScanSearch, CircleDollarSign, Target, UsersRound, Activity, ClipboardList } from 'lucide-react';
+import { Shield, LogOut, BarChart3, Building2, CreditCard, Receipt, MessageCircle, Bell, ArrowLeft, BanknoteIcon, Megaphone, UserX, Ticket, Radio, Database, Calculator, ShieldAlert, Handshake, ShieldCheck, Bot, Sparkles, Menu, Wallet, FlaskConical, ChevronDown, ScanSearch, CircleDollarSign, Target, UsersRound, Activity } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import AdminInactivosTab from '@/components/admin/AdminInactivosTab';
@@ -33,12 +33,11 @@ import AdminCommissionsTab from '@/components/admin/AdminCommissionsTab';
 import AdminTrialCrmTab from '@/components/admin/AdminTrialCrmTab';
 import AdminTeamTab from '@/components/admin/AdminTeamTab';
 import AdminSaludTab from '@/components/admin/AdminSaludTab';
-import AdminTareasTab from '@/components/admin/AdminTareasTab';
 
 type TabKey =
   | 'dashboard' | 'empresas' | 'subscriptions' | 'invoices' | 'pagos' | 'whatsapp'
   | 'notifications' | 'payment_requests' | 'anuncios' | 'publicidad'
-  | 'incompletos' | 'trial_crm' | 'team' | 'flags' | 'cupones' | 'campanas' | 'pos' | 'partners' | 'commissions' | 'inactivos' | 'control' | 'wa_bot' | 'broadcast' | 'billing_audit' | 'salud' | 'tareas';
+  | 'incompletos' | 'trial_crm' | 'team' | 'flags' | 'cupones' | 'campanas' | 'pos' | 'partners' | 'commissions' | 'inactivos' | 'control' | 'wa_bot' | 'broadcast' | 'billing_audit' | 'salud';
 
 type NavItem = { key: TabKey; label: string; icon: LucideIcon; danger?: boolean };
 type NavGroup = { id: string; label: string; icon: LucideIcon; items: NavItem[] };
@@ -48,7 +47,6 @@ const NAV_GROUPS: NavGroup[] = [
     id: 'general', label: 'General', icon: BarChart3,
     items: [
       { key: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-      { key: 'tareas', label: 'Mi día · Tareas', icon: ClipboardList },
       { key: 'control', label: 'Control', icon: ShieldCheck },
     ],
   },
@@ -276,7 +274,6 @@ export default function SuperAdminPage({ initialTab }: { initialTab?: TabKey }) 
             <>
               {tab === 'dashboard' && <AdminStatsTab onSelectEmpresa={(id) => { setSelectedEmpresaTab('usuarios'); setSelectedEmpresaId(id); }} />}
               {tab === 'empresas' && <AdminEmpresasTab onSelectEmpresa={(id) => { setSelectedEmpresaTab('usuarios'); setSelectedEmpresaId(id); }} />}
-              {tab === 'tareas' && <AdminTareasTab />}
               {tab === 'team' && <AdminTeamTab />}
               {tab === 'trial_crm' && <AdminTrialCrmTab />}
               {tab === 'subscriptions' && <AdminSubscriptionsTab />}
