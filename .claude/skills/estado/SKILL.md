@@ -45,6 +45,21 @@ Qué problema de negocio resuelve. [certeza]
 | Campo | Tipo | Null | Default | Qué representa | Reglas / validación | Certeza | Evidencia / origen |
 |---|---|---|---|---|---|---|---|
 
+## 2b. Clasificación y dependencias obligatorias
+Aplicar `integridad-operaciones`. Informativo solo si no dispara efectos; cliente y método de pago son entradas de negocio.
+| Campo | Informativo / entrada / calculado | Fuente y fórmula / redondeo | Dependientes y módulos | Evento/estado de actualización | Evidencia |
+|---|---|---|---|---|---|
+
+## 2c. Matriz de acciones y efectos
+| Acción (incluye quitar/eliminar) | Estado inicial/final | Validación/permiso | Efecto anterior/nuevo y diferencia | Inventario / documento / deuda / dinero / automatizaciones | Reversión y prueba |
+|---|---|---|---|---|---|
+Marcar no aplicable con motivo. Incluir parciales, reintentos y concurrencia; no dejar acciones implícitas.
+
+## 2d. Alta contextual entre catálogos
+Aplicar `catalogos-conectados` a relaciones configurables entre catálogos, no automáticamente a documentos operativos.
+| Campo / destino | Fijo/configurable | Permiso de alta | Modal y campos requeridos | Jerarquía/filtros | Selección y conservación de borrador | Prueba / excepción |
+|---|---|---|---|---|---|---|
+
 ## 3. Catálogos
 | Catálogo | FIJO / CONFIGURABLE | Valores iniciales (seed) | ¿El cliente puede borrar seed? | Certeza |
 
@@ -117,7 +132,7 @@ Copias fijas y revisadas (cada carpeta trae LICENSE y ORIGEN.md con repo, versi�
 | web-quality-audit, accessibility, performance, core-web-vitals, web-best-practices | Addy Osmani | Auditoría tipo Lighthouse, WCAG 2.2 | QA, auditor |
 
 ## Ejemplo lleno de referencia
-En proyectos con agentes instalados: `.claude/ejemplos/caja-chica/` tiene TODOS los archivos de /docs llenos para una app sencilla, y `.claude/ejemplos/caja-chica-recorrido.md` muestra el recorrido completo con preguntas y respuestas (Caja Chica es un sistema de una sola rebanada). Cuando dudes del formato de un archivo, cópialo de ahí (estructura, nivel de detalle, certezas y orígenes), nunca el contenido.
+En proyectos con agentes instalados: `.claude/ejemplos/caja-chica/` tiene TODOS los archivos de /docs llenos para una app sencilla, y `.claude/ejemplos/caja-chica-recorrido.md` muestra el recorrido completo con preguntas y respuestas (Caja Chica es un sistema de una sola rebanada y es anterior al cerebro: tómalo solo como formato de /docs; el diseño de tablas por mundos está en `.claude/ejemplos/cerebro-productos/recorrido.md`). Cuando dudes del formato de un archivo, cópialo de ahí (estructura, nivel de detalle, certezas y orígenes), nunca el contenido.
 
 ## Estructura de /docs
 ```

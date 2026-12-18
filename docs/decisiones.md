@@ -466,7 +466,10 @@
 - **Decisión:** en pedidos «a lo entregado», `fn_venta_cobrable` cuenta las cantidades de toda entrega que no esté `cancelado` ni `no_entregado` (borrador lleva 0 hasta surtirse). El estado del pedido (Entregado/Confirmado) sigue contando solo entregas «hecho». Al borrar una entrega o renglón se recalcula el pedido.
 - **Alcance:** «de aquí en adelante» (dueño): sin recálculo masivo; cada pedido toma la regla en el siguiente cambio de su entrega o cobro.
 - **Impacto si se recalculara todo (ensayo deshecho, NO se aplica):** Tampico 90 pedidos $108.28 → $58,487.02 (87 en ruta), MG 69 $11,498 → $12,083.89, Multi 6 $0 → $497; Richard, Dylan, Renee, Reginata y Demo sin cambio. Entregas viejas sin validar (cargado desde sep/oct en Dylan, Reginata, Renee, Richard) ya cuentan como deuda.
+<<<<<<< HEAD
 - **Saldos previos:** el dueño los deja como están («déjalos así, de aquí en adelante»): PED-5021/PED-5031 de MG y 47 pedidos aún sin entrega con saldo = total.
+=======
+>>>>>>> bd91e44b2e7bf594c7a37eaa410ea30a0abeda3c
 - **Archivos:** `supabase/migrations/20261125010000_d067_saldo_desde_entrega.sql`, `docs/sql/2026-11-25_verificar_d067.sql`.
 
 ## D-068 — El apartado de un pedido descuenta lo que ya va en entregas
@@ -503,3 +506,13 @@
 - **Decisión:** respaldo de las 20 filas sobrantes en `facturas_duplicadas_respaldo` (RLS, sin acceso de clientes), se borran (queda la primera registrada) e índice único `facturas_stripe_invoice_id_key`. El segundo insert del mismo cargo falla y el webhook ya lo ignora (no revisa ese error y después actualiza por `stripe_invoice_id`); no cambian funciones. Ninguna sobrante tenía comisión interna, de partner ni reintento.
 - **Ensayo en producción (deshecho):** 487 → 467 facturas; cargos distintos 408 → 408; 20 respaldadas por $15,744.39; 0 duplicados; Genesis 1 fila; un aviso repetido es rechazado.
 - **Archivos:** `supabase/migrations/20261202010000_d072_facturas_stripe_unica.sql`.
+<<<<<<< HEAD
+=======
+
+## D-073 — Tareas comerciales «Mi día» en Super Admin (R1)
+- **Fecha:** 2026-12-04 · **Autor:** Diego León (dueño) · **Estado:** APROBADO R1 («si así hazlo en ese panel»). Migración pendiente de aplicar (`CONFIRMO`).
+- **Problema (evidencia, informe BI nov-2026):** 10 de 11 demos que no contrataron nunca cargaron productos; 110 de 141 demos sin contactar; 20 empresas con tarjeta rechazada; 20 clientes en riesgo.
+- **Decisión:** motor de tareas en Super Admin → «Mi día · Tareas». Tablas `crm_reglas` (editables: activa, prioridad, plazo, guion, mensaje WhatsApp), `crm_tareas` (una por empresa+regla+ciclo, sin duplicados), `crm_actividad`. `fn_crm_tareas_generar` cada 5 min (cron `crm-tareas-generar`) con 10 reglas: demo nueva (15 min), demo 24 h sin productos, demo sin uso 3–30 d, demo por vencer ≤ 2 d, primer pago (bienvenida, día 7, día 30), pago rechazado (past_due/pendiente_pago/suspended, 1 por mes), cliente activo sin ventas 7 d (1 por semana), solicitud de cancelación. Cierre automático: demo que paga, demo que carga productos, suscripción que vuelve a activa. Llamar/WhatsApp registra intento y actualiza el CRM de demos (`admin_trial_crm_leads`). Responsables = `commission_people` internos.
+- **Siguientes vueltas (propuestas, sin aprobar):** R2 AI (briefing 8 am y guion por tarea con Gemini), R3 respuesta automática en chats web + botón «Que RutApp cargue mis productos» (WhatsApp depende de Zernio, D-054), R4 métricas de velocidad de contacto y conversión.
+- **Archivos:** `supabase/migrations/20261204010000_crm_tareas.sql`, `src/components/admin/AdminTareasTab.tsx`, `src/lib/crmTareas.ts`, `src/test/crmTareas.test.ts`, `docs/sql/2026-12-04_verificar_d073.sql`.
+>>>>>>> bd91e44b2e7bf594c7a37eaa410ea30a0abeda3c
