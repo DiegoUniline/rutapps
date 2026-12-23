@@ -284,6 +284,8 @@ export default function RutaNuevoCliente() {
             )}
           </div>
         )}
+
+        {tab === 'comercial' && (
           <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-4 space-y-3">
             <MField label="Lista de precios" required>
               <select className={selectCls} value={(form as any).lista_precio_id ?? ''} onChange={e => {
