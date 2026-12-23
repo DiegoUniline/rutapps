@@ -5,7 +5,8 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ArrowLeft, Search, Check, ChevronRight, CreditCard, Banknote, Building2, Wallet, AlertCircle, Info, PiggyBank } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { queueOperations } from '@/lib/syncQueue';
+import { queueOperations, ventasConCobroPendiente } from '@/lib/syncQueue';
+import { MENSAJE_COBRO_EN_COLA } from '@/lib/colaDependencias';
 import { deterministicUuid } from '@/lib/deterministicId';
 import { useQueryClient } from '@tanstack/react-query';
 import { useOfflineQuery } from '@/hooks/useOfflineData';
@@ -209,6 +210,13 @@ function RutaCobrarInner() {
       return;
     }
     if (savingRef.current) return;   // ya hay un cobro en curso → ignora el doble-toque
+    // D-076: con señal no se cobran ventas con un cobro esperando subir (el saldo del servidor
+    // aún no lo refleja y se duplicaría el pago). Sin señal el saldo local ya lo descuenta.
+    const enCola = (typeof navigator !== 'undefined' && navigator.onLine === false) ? new Set<string>() : await ventasConCobroPendiente(cuentas.filter(c => c.montoAplicar > 0).map(c => c.id));
+    if (enCola.size > 0) {
+      toast.error(MENSAJE_COBRO_EN_COLA);
+      return;
+    }
     savingRef.current = true;
     setSaving(true);
     try {

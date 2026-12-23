@@ -19,6 +19,11 @@ export interface SyncQueueItem {
    * subir con lo último (antes el segundo cambio se perdía).
    */
   rev?: number;
+  /**
+   * D-076: fallos por RED (sin señal, timeout, 5xx). Solo marcan la espera entre intentos;
+   * NO cuentan para mandar el elemento a fallidas (eso lo deciden los errores del dato).
+   */
+  fallosRed?: number;
 }
 
 

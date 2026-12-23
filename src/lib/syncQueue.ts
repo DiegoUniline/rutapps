@@ -10,6 +10,7 @@ import { EVENTO_DATOS_LOCALES } from './refresco/eventos';
 import { esCantidadDevolucionValida, sanearDevolucionLinea } from './devolucionGuardado';
 import { asegurarSesionParaSubir, type EstadoSesion } from './syncSesion';
 import { copiasLocalesDeRpc, COLA_REGISTRAR_VENTA_RUTA } from './pendientesLocales';
+import { padresPendientes, esperaASuPadre, ventasConCobroEnCola } from './colaDependencias';
 import { captureAppError } from './observability';
 import { programarSaludDispositivo, telemetriaHabilitada } from './telemetriaRuntime';
 import type { EstadoSaludDispositivo } from './saludDispositivo';
@@ -166,6 +167,7 @@ export async function queueOperations(operations: QueuedOperation[]) {
           data,
           createdAt: Date.now(),
           retries: 0,
+          fallosRed: 0,
           rev: (existing.rev ?? 0) + 1,
         });
       } else {
@@ -177,6 +179,7 @@ export async function queueOperations(operations: QueuedOperation[]) {
           keyValue,
           createdAt: Date.now(),
           retries: 0,
+          fallosRed: 0,
           rev: 0,
         });
       }
@@ -333,10 +336,11 @@ async function processSyncQueueInternal(): Promise<SyncPassResult> {
 
   const runItem = async (item: SyncQueueItem, reintentoTrasSesion = false): Promise<{ handled: boolean }> => {
     // Skip items that have exceeded max retries recently (backoff)
-    if (item.retries > 0) {
+    const esperaPor = Math.max(item.retries ?? 0, item.fallosRed ?? 0);
+    if (esperaPor > 0) {
       // Fallido (dead-letter): ya no se reintenta en cada pasada (cada ~30 s golpeaba al
       // servidor con el mismo error); se reintenta solo cada 30 min o con «Reintentar».
-      const delay = item.retries > MAX_RETRIES ? DEAD_LETTER_RETRY_MS : getRetryDelay(item.retries);
+      const delay = item.retries > MAX_RETRIES ? DEAD_LETTER_RETRY_MS : getRetryDelay(esperaPor);
       const elapsed = Date.now() - item.createdAt;
       if (elapsed < delay) return { handled: false };
     }
@@ -381,9 +385,10 @@ async function processSyncQueueInternal(): Promise<SyncPassResult> {
       if (action === 'transient') {
         // Falla de RED: reintentar con backoff acotado, SIN gastar el presupuesto
         // de dead-letter. No cuenta como "failed": una venta/cobro nunca se pierde
-        // por mala señal.
+        // por mala señal. D-076: antes subía `retries` hasta el tope y el primer error
+        // real (p. ej. «la venta aún no llega») lo mandaba directo a fallidas 30 min.
         await offlineDb.syncQueue.update(item.id!, {
-          retries: Math.min(newRetries, MAX_RETRIES),
+          fallosRed: Math.min((item.fallosRed ?? 0) + 1, MAX_RETRIES),
           createdAt: Date.now(),
           lastError: errorMsg,
           lastAttemptAt: Date.now(),
@@ -444,11 +449,20 @@ async function processSyncQueueInternal(): Promise<SyncPassResult> {
       return a.createdAt - b.createdAt;
     });
 
+    // D-076: un hijo (renglones, cobro, aplicación, visita…) no se intenta mientras la alta de
+    // su venta o de su cobro siga en la cola: espera sin gastar intentos.
+    const padres = padresPendientes(items);
     let handledThisRound = 0;
     for (const item of items) {
       if (detenerPasada) break;
+      if (esperaASuPadre(item, padres)) continue;
       const result = await runItem(item);
       if (result?.handled) handledThisRound++;
+      if (!(await offlineDb.syncQueue.get(item.id!))) {
+        const subido = padresPendientes([item]);
+        subido.ventas.forEach(id => padres.ventas.delete(id));
+        subido.cobros.forEach(id => padres.cobros.delete(id));
+      }
     }
     if (handledThisRound === 0) break;
   }
@@ -626,7 +640,7 @@ export async function retryDeadLetters(): Promise<number> {
   const items = await offlineDb.syncQueue.toArray();
   const deadLetters = items.filter(i => (i.retries ?? 0) > MAX_RETRIES);
   for (const dl of deadLetters) {
-    await offlineDb.syncQueue.update(dl.id!, { retries: 0, createdAt: Date.now() });
+    await offlineDb.syncQueue.update(dl.id!, { retries: 0, fallosRed: 0, createdAt: Date.now() });
   }
   return deadLetters.length;
 }
@@ -641,7 +655,7 @@ export async function resurrectDeadLetters(tables: string[]): Promise<number> {
   const targets = items.filter(i => (i.retries ?? 0) > MAX_RETRIES && tables.includes(i.table)
     && !(i.table === 'devolucion_lineas' && !esCantidadDevolucionValida(i.data?.cantidad)));
   for (const it of targets) {
-    await offlineDb.syncQueue.update(it.id!, { retries: 0, createdAt: Date.now() - 60_000 });
+    await offlineDb.syncQueue.update(it.id!, { retries: 0, fallosRed: 0, createdAt: Date.now() - 60_000 });
   }
   return targets.length;
 }
@@ -669,8 +683,13 @@ export const SYNC_QUEUE_MAX_RETRIES = MAX_RETRIES;
 function computeStatus(item: SyncQueueItem): QueueItemStatus {
   const r = item.retries ?? 0;
   if (r > MAX_RETRIES) return 'failed';
-  if (r > 0) return 'retrying';
+  if (r > 0 || (item.fallosRed ?? 0) > 0) return 'retrying';
   return 'pending';
+}
+
+/** D-076: de `ventaIds`, las que tienen un cobro esperando subir (no cobrar dos veces). */
+export async function ventasConCobroPendiente(ventaIds: string[]): Promise<Set<string>> {
+  return ventasConCobroEnCola(await offlineDb.syncQueue.toArray(), ventaIds);
 }
 
 // List all queued items (pending + retrying + failed) for UI
@@ -683,6 +702,7 @@ export async function listQueueItems(): Promise<PendingQueueItem[]> {
 export async function retryQueueItem(id: number): Promise<void> {
   await offlineDb.syncQueue.update(id, {
     retries: 0,
+    fallosRed: 0,
     createdAt: Date.now() - 60_000, // backdate so it runs at the top of the queue
     lastError: undefined,
   });
@@ -738,6 +758,7 @@ export async function descartarConRegistro(id: number, ctx: ContextoDescarte): P
       keyValue: registroId,
       createdAt: Date.now(),
       retries: 0,
+      fallosRed: 0,
       rev: 0,
     });
   });
@@ -750,6 +771,7 @@ export async function retryAllQueueItems(): Promise<number> {
   for (const it of items) {
     await offlineDb.syncQueue.update(it.id!, {
       retries: 0,
+      fallosRed: 0,
       createdAt: Date.now() - 60_000,
       lastError: undefined,
     });

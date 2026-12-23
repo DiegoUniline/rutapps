@@ -1,6 +1,7 @@
 import { ESTADOS_CXC } from '@/lib/mobileReceivables';
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { queueOperation, queueOperations } from '@/lib/syncQueue';
+import { queueOperation, queueOperations, ventasConCobroPendiente } from '@/lib/syncQueue';
+import { MENSAJE_COBRO_EN_COLA } from '@/lib/colaDependencias';
 import { getOfflineTable } from '@/lib/offlineDb';
 import { deterministicUuid } from '@/lib/deterministicId';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -632,6 +633,13 @@ export function useVentaDetalle() {
       return;
     }
     if (cobrarRef.current) return;   // ya hay un cobro en curso → ignora el doble-toque
+    // D-076: con señal, el saldo viene del servidor y aún no refleja un cobro que sigue en la
+    // cola; cobrar ahora duplicaría el pago. (Sin señal el saldo local ya lo descuenta.)
+    const enCola = (typeof navigator !== 'undefined' && navigator.onLine === false) ? new Set<string>() : await ventasConCobroPendiente([venta.id, ...cuentasPendientes.filter(c => c.montoAplicar > 0).map(c => c.id)]);
+    if (enCola.size > 0) {
+      toast.error(MENSAJE_COBRO_EN_COLA);
+      return;
+    }
     cobrarRef.current = true;
     setSaving(true);
     try {
