@@ -11,6 +11,11 @@ import { cn } from '@/lib/utils';
 import { estadoPagoMovil } from '@/lib/estadoPagoMovil';
 import { esCobroSinDinero } from '@/lib/saldoFavor';
 import { usePagadoPorVentaOffline, usePagadoServidor, idsPedidosSinEntregarSaldoCero } from '@/hooks/usePagadoPorVentaOffline';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/lib/supabase';
+import { fetchAllPages } from '@/lib/supabasePaginate';
+import { COLUMN_SELECTS_V2 } from '@/lib/offlineSync';
+import { rangoFueraDeCobertura, combinarServidorLocal, avisoCobertura, rangoAmpliado, type EstadoRango } from '@/lib/resumenRango';
 
 type TabKey = 'resumen' | 'ventas' | 'entregas' | 'cobros' | 'gastos' | 'devoluciones';
 
@@ -44,7 +49,52 @@ export default function RutaDashboard() {
   const { data: clientes } = useOfflineQuery('clientes', { empresa_id: empresa?.id }, { enabled: !!empresa?.id });
   const { data: gastos } = useOfflineQuery('gastos', { empresa_id: empresa?.id }, { enabled: vendorScopedEnabled });
   const { data: cobros } = useOfflineQuery('cobros', allVendedores ? { empresa_id: empresa?.id } : { empresa_id: empresa?.id, user_id: vendedorUserId }, { enabled: cobrosEnabled });
-  const { data: devoluciones } = useOfflineQuery('devoluciones', vendedorId ? { empresa_id: empresa?.id, vendedor_id: vendedorId } : { empresa_id: empresa?.id }, { enabled: vendorScopedEnabled });
+  const { data: devolucionesLocal } = useOfflineQuery('devoluciones', vendedorId ? { empresa_id: empresa?.id, vendedor_id: vendedorId } : { empresa_id: empresa?.id }, { enabled: vendorScopedEnabled });
+
+  // D-075: el teléfono guarda ~15 días. Si el rango empieza antes y hay conexión, se consulta al
+  // servidor (todas las páginas) y se combina con lo local; no se escribe en IndexedDB.
+  const fueraCobertura = rangoFueraDeCobertura(from, today);
+  const online = typeof navigator === 'undefined' || navigator.onLine !== false;
+  const rangoServidor = useQuery({
+    queryKey: ['resumen-rango', empresa?.id, vendedorId ?? 'todos', vendedorUserId ?? '', from, to],
+    enabled: fueraCobertura && online && vendorScopedEnabled,
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+    queryFn: async () => {
+      const eid = empresa!.id;
+      const sel = (t: string) => COLUMN_SELECTS_V2[t];
+      const porFecha = (t: string, col?: { campo: string; valor: string }) => fetchAllPages<any>((a, b) => {
+        let q = (supabase as any).from(t).select(sel(t)).eq('empresa_id', eid).gte('fecha', from).lte('fecha', to);
+        if (col) q = q.eq(col.campo, col.valor);
+        return q.order('fecha', { ascending: false }).range(a, b);
+      });
+      const { desde, hasta } = rangoAmpliado(from, to);
+      const entregasFecha = `and(fecha_entrega.gte.${desde},fecha_entrega.lt.${hasta}),and(fecha_entrega.is.null,fecha.gte.${from},fecha.lte.${to})`;
+      const entregasQ = (extra: (q: any) => any) => fetchAllPages<any>((a, b) =>
+        extra((supabase as any).from('entregas').select(sel('entregas')).eq('empresa_id', eid).or(entregasFecha))
+          .order('fecha', { ascending: false }).range(a, b));
+      const [v, c, g, d, e1, e2] = await Promise.all([
+        porFecha('ventas', vendedorId ? { campo: 'vendedor_id', valor: vendedorId } : undefined),
+        allVendedores || vendedorUserId ? porFecha('cobros', allVendedores ? undefined : { campo: 'user_id', valor: vendedorUserId! }) : Promise.resolve(null),
+        porFecha('gastos', vendedorId ? { campo: 'vendedor_id', valor: vendedorId } : undefined),
+        porFecha('devoluciones', vendedorId ? { campo: 'vendedor_id', valor: vendedorId } : undefined),
+        vendedorId ? entregasQ(q => q.eq('vendedor_ruta_id', vendedorId)) : entregasQ(q => q),
+        vendedorId ? entregasQ(q => q.is('vendedor_ruta_id', null).eq('vendedor_id', vendedorId)) : Promise.resolve([]),
+      ]);
+      return { ventas: v, cobros: c, gastos: g, devoluciones: d, entregas: [...e1, ...e2] };
+    },
+  });
+  const srv = fueraCobertura && online ? rangoServidor.data : undefined;
+  const estadoRango: EstadoRango = !fueraCobertura ? 'local'
+    : !online ? 'sin_conexion'
+    : rangoServidor.isError ? 'error'
+    : srv ? 'servidor' : 'cargando';
+  const aviso = avisoCobertura(from, today, estadoRango);
+  const ventasRango = srv ? combinarServidorLocal<any>(srv.ventas, ventas ?? []) : ventas;
+  const entregasRango = srv ? combinarServidorLocal<any>(srv.entregas, entregas ?? []) : entregas;
+  const cobrosRango = srv?.cobros ? combinarServidorLocal<any>(srv.cobros, cobros ?? []) : cobros;
+  const gastosRango = srv ? combinarServidorLocal<any>(srv.gastos, gastos ?? []) : gastos;
+  const devoluciones = srv ? combinarServidorLocal<any>(srv.devoluciones, devolucionesLocal ?? []) : devolucionesLocal;
 
   const clienteById = useMemo(() => {
     const m = new Map<string, any>();
@@ -67,34 +117,34 @@ export default function RutaDashboard() {
   const isEntregaFinalizada = (status?: string | null) => status === 'hecho' || status === 'entregado';
   const belongsToVendedor = (id?: string | null) => allVendedores || (!!vendedorId && id === vendedorId);
 
-  const ventasFiltradas = useMemo(() => (ventas ?? [])
+  const ventasFiltradas = useMemo(() => (ventasRango ?? [])
     .filter((v: any) => inRange(v.fecha))
     .filter((v: any) => matchSearch([v.folio, clienteById.get(v.cliente_id)?.nombre]))
     .sort((a: any, b: any) => (b.fecha ?? '').localeCompare(a.fecha ?? '') || (b.created_at ?? '').localeCompare(a.created_at ?? ''))
-  , [ventas, from, to, search, clienteById]);
+  , [ventasRango, from, to, search, clienteById]);
   // Con conexión, lo pagado de los pedidos sin entregar sale del servidor (cobros de oficina y ajustes).
   const pagadoServidor = usePagadoServidor(useMemo(() => idsPedidosSinEntregarSaldoCero(ventasFiltradas), [ventasFiltradas]));
 
-  const entregasFiltradas = useMemo(() => (entregas ?? [])
+  const entregasFiltradas = useMemo(() => (entregasRango ?? [])
     .filter((e: any) => belongsToVendedor(e.vendedor_ruta_id || e.vendedor_id))
     .filter((e: any) => inRange(e.fecha_entrega ?? e.fecha))
     .filter((e: any) => matchSearch([e.folio, clienteById.get(e.cliente_id)?.nombre]))
     .sort((a: any, b: any) => ((b.fecha_entrega ?? b.fecha) ?? '').localeCompare((a.fecha_entrega ?? a.fecha) ?? ''))
-  , [entregas, from, to, search, clienteById, allVendedores, vendedorId]);
+  , [entregasRango, from, to, search, clienteById, allVendedores, vendedorId]);
 
-  const cobrosFiltrados = useMemo(() => (cobros ?? [])
+  const cobrosFiltrados = useMemo(() => (cobrosRango ?? [])
     .filter((c: any) => !isCancelado(c.status))
     .filter((c: any) => inRange(c.fecha))
     .filter((c: any) => matchSearch([c.folio, clienteById.get(c.cliente_id)?.nombre]))
     .sort((a: any, b: any) => (b.fecha ?? '').localeCompare(a.fecha ?? ''))
-  , [cobros, from, to, search, clienteById]);
+  , [cobrosRango, from, to, search, clienteById]);
 
-  const gastosFiltrados = useMemo(() => (gastos ?? [])
+  const gastosFiltrados = useMemo(() => (gastosRango ?? [])
     .filter((g: any) => !g.cancelado_at && belongsToVendedor(g.vendedor_id))
     .filter((g: any) => inRange(g.fecha))
     .filter((g: any) => matchSearch([g.concepto, g.descripcion, g.categoria]))
     .sort((a: any, b: any) => (b.fecha ?? '').localeCompare(a.fecha ?? ''))
-  , [gastos, from, to, search, allVendedores, vendedorId]);
+  , [gastosRango, from, to, search, allVendedores, vendedorId]);
 
   const devolucionesFiltradas = useMemo(() => (devoluciones ?? [])
     .filter((d: any) => inRange(d.fecha))
@@ -255,6 +305,12 @@ export default function RutaDashboard() {
             );
           })}
         </div>
+        {estadoRango === 'cargando' && (
+          <p className="text-[11px] text-muted-foreground">Consultando registros del rango…</p>
+        )}
+        {aviso && (
+          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-400 bg-amber-500/10 rounded-lg px-2.5 py-1.5">{aviso}</p>
+        )}
       </div>
 
       {/* Tabs - scroll horizontal */}
