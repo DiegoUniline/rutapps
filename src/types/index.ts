@@ -1,6 +1,6 @@
 export type StatusProducto = 'activo' | 'inactivo' | 'borrador';
 export type StatusCliente = 'activo' | 'inactivo' | 'suspendido';
-export type FrecuenciaVisita = 'diaria' | 'semanal' | 'quincenal' | 'mensual';
+export type FrecuenciaVisita = 'diaria' | 'semanal' | 'quincenal' | 'mensual' | 'cada_2_semanas' | 'cada_3_semanas';
 export type TipoComision = 'porcentaje' | 'monto_fijo';
 export type CalculoCosto = 'promedio' | 'ultimo' | 'estandar' | 'manual' | 'ultimo_compra' | 'ultimo_proveedor';
 export type TipoTarifa = 'general' | 'por_cliente' | 'por_ruta';
@@ -125,6 +125,8 @@ export interface Cliente {
   colonia?: string;
   zona_id?: string;
   frecuencia?: FrecuenciaVisita;
+  /** D-074: última visita realizada; ancla de cada 2 / 3 semanas. */
+  fecha_referencia_visita?: string | null;
   dia_visita?: string[];
   lista_id?: string;
   vendedor_id?: string;

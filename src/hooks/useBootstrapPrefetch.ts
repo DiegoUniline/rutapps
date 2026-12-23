@@ -158,7 +158,7 @@ export function useBootstrapPrefetch() {
             await lightCatalogsReady;
             const rows = await fetchAllPages<any>((from, to) =>
               supabase.from('clientes')
-                .select('id, codigo, nombre, telefono, lada, contacto, email, rfc, direccion, colonia, requiere_factura, vendedor_id, cobrador_id, zona_id, tarifa_id, lista_id, lista_precio_id, status, orden, credito, limite_credito, dias_credito, dia_visita, gps_lat, gps_lng, frecuencia, foto_url, foto_fachada_url')
+                .select('id, codigo, nombre, telefono, lada, contacto, email, rfc, direccion, colonia, requiere_factura, vendedor_id, cobrador_id, zona_id, tarifa_id, lista_id, lista_precio_id, status, orden, credito, limite_credito, dias_credito, dia_visita, gps_lat, gps_lng, frecuencia, fecha_referencia_visita, foto_url, foto_fachada_url')
                 .eq('empresa_id', eid)
                 .eq('status', 'activo')
                 .order('nombre', { ascending: true })

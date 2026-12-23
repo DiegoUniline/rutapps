@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { fetchAllPages } from '@/lib/supabasePaginate';
 import type { ExportColumn } from '@/lib/exportUtils';
 import { prorratearAjustesCompra } from '@/lib/compraAjustes';
+import { esFrecuenciaCalendario, nombreFrecuencia } from '@/lib/frecuenciaVisita';
 
 /** Trozos de 200 ids: una lista larga en `.in()` desborda la URL y la consulta falla. */
 const TROZO_IDS = 200;
@@ -194,6 +195,7 @@ export const CAMPOS_CLIENTES: CampoDef[] = [
   { key: 'dias_credito',   label: 'Días crédito',   format: 'number',   width: 10 },
   { key: 'frecuencia',     label: 'Frecuencia',     format: 'text',     width: 12 },
   { key: 'dia_visita',     label: 'Día(s) visita',  format: 'text',     width: 18 },
+  { key: 'fecha_referencia_visita', label: 'Fecha ref. visita', format: 'date', width: 12 },
   { key: 'status',         label: 'Estado',         format: 'text',     width: 10 },
   { key: 'fecha_alta',     label: 'Alta',           format: 'date',     width: 12 },
 ];
@@ -734,7 +736,7 @@ async function runClientes(filtros: ReporteFiltros, empresaId: string) {
   const clientes = await fetchAllPages<any>((from, to) => {
     let q = supabase
       .from('clientes')
-      .select('id, codigo, nombre, rfc, telefono, email, direccion, colonia, cp, vendedor_id, cobrador_id, zona_id, lista_precio_id, credito, limite_credito, dias_credito, frecuencia, dia_visita, status, fecha_alta')
+      .select('id, codigo, nombre, rfc, telefono, email, direccion, colonia, cp, vendedor_id, cobrador_id, zona_id, lista_precio_id, credito, limite_credito, dias_credito, frecuencia, dia_visita, fecha_referencia_visita, status, fecha_alta')
       .eq('empresa_id', empresaId)
       .order('nombre', { ascending: true })
       .range(from, to);
@@ -769,8 +771,9 @@ async function runClientes(filtros: ReporteFiltros, empresaId: string) {
     credito: c.credito ? 'Sí' : 'No',
     limite_credito: Number(c.limite_credito || 0),
     dias_credito: Number(c.dias_credito || 0),
-    frecuencia: c.frecuencia ?? '',
+    frecuencia: esFrecuenciaCalendario(c.frecuencia) ? nombreFrecuencia(c.frecuencia) : (c.frecuencia ?? ''),
     dia_visita: Array.isArray(c.dia_visita) ? c.dia_visita.join(', ') : '',
+    fecha_referencia_visita: c.fecha_referencia_visita ?? '',
     status: c.status ?? '',
     fecha_alta: c.fecha_alta ?? '',
   }));

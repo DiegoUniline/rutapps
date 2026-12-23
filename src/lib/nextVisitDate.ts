@@ -1,11 +1,24 @@
 import { RUTA_DIAS, normalizeRutaDia } from './rutaDays';
+import { esFrecuenciaCalendario, proximaVisitaCalendario } from './frecuenciaVisita';
 
 /**
  * Returns the next date (YYYY-MM-DD) that matches any of the client's
  * `dia_visita` weekdays. If the client has no configured days, returns tomorrow.
  * `from` defaults to today; the search always starts from the next day.
  */
-export function nextVisitDate(dias?: string[] | null, from: Date = new Date()): string {
+export function nextVisitDate(
+  dias?: string[] | null,
+  from: Date = new Date(),
+  programa?: { frecuencia?: string | null; fecha_referencia_visita?: string | null },
+): string {
+  // D-074: cada 2/3 semanas → siguiente fecha de su calendario fijo (a partir de mañana).
+  if (programa && esFrecuenciaCalendario(programa.frecuencia) && programa.fecha_referencia_visita) {
+    const manana = new Date(from);
+    manana.setHours(12, 0, 0, 0);
+    manana.setDate(manana.getDate() + 1);
+    const prox = proximaVisitaCalendario(programa.frecuencia, programa.fecha_referencia_visita, manana);
+    if (prox) return prox;
+  }
   const set = new Set((dias ?? []).map(normalizeRutaDia).filter(Boolean));
   const base = new Date(from);
   base.setHours(12, 0, 0, 0);

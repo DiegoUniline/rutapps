@@ -447,7 +447,7 @@ export default function VentaFormPage() {
     // Auto-fill fecha de entrega según los días de visita del cliente
     if (form.tipo === 'pedido' && !form.entrega_inmediata && !form.fecha_entrega) {
       const dias = (c as any)?.dia_visita as string[] | null | undefined;
-      set('fecha_entrega', nextVisitDate(dias));
+      set('fecha_entrega', nextVisitDate(dias, new Date(), c as any));
     }
     // La condición de pago se toma siempre del cliente al seleccionarlo:
     // cliente con crédito → 'credito', sin crédito → 'contado', público general → 'por definir'.

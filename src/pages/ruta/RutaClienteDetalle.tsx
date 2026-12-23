@@ -16,16 +16,10 @@ import { locationService } from '@/lib/locationService';
 import { confirmDialog } from '@/lib/confirm';
 import { compressPhoto } from '@/lib/imageCompressor';
 import { supabase } from '@/lib/supabase';
-import type { Cliente, FrecuenciaVisita } from '@/types';
+import type { Cliente } from '@/types';
 import { thumbUrl } from '@/lib/imageThumb';
-
-const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-const FRECUENCIAS: { value: FrecuenciaVisita; label: string }[] = [
-  { value: 'diaria', label: 'Diaria' },
-  { value: 'semanal', label: 'Semanal' },
-  { value: 'quincenal', label: 'Quincenal' },
-  { value: 'mensual', label: 'Mensual' },
-];
+import { nombreFrecuencia, esFrecuenciaCalendario, proximaVisitaCalendario } from '@/lib/frecuenciaVisita';
+import { todayLocal } from '@/lib/utils';
 
 const inputCls = "w-full h-11 px-3 rounded-lg border border-input bg-background text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40";
 const selectCls = inputCls;
@@ -112,8 +106,11 @@ export default function RutaClienteDetalle() {
   const handleSave = async () => {
     if (!canEditar) return;
     if (!form.nombre?.trim()) { toast.error('Nombre es obligatorio'); return; }
+    // D-074: el vendedor no cambia frecuencia, días ni fecha de referencia (solo el administrador).
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { frecuencia, dia_visita, fecha_referencia_visita, ...sinProgramacion } = form;
     try {
-      await saveMut.mutateAsync({ ...form, id: cliente.id });
+      await saveMut.mutateAsync({ ...sinProgramacion, id: cliente.id });
       toast.success('Cliente actualizado');
       setEditMode(false);
     } catch (e: any) { toast.error(e.message || 'Error al guardar'); }
@@ -137,10 +134,28 @@ export default function RutaClienteDetalle() {
     toast.success('GPS capturado');
   };
 
-  const toggleDia = (d: string) => {
-    const cur = (form.dia_visita ?? []) as string[];
-    set('dia_visita', cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d]);
-  };
+  const proximaVisita = esFrecuenciaCalendario(cliente.frecuencia)
+    ? proximaVisitaCalendario(cliente.frecuencia, cliente.fecha_referencia_visita, todayLocal())
+    : null;
+  const programacionVisita = (
+    <>
+      <Field label="Frecuencia" icon={Calendar} value={cliente.frecuencia ? nombreFrecuencia(cliente.frecuencia) : null} />
+      <Field
+        label="Días de visita" icon={Calendar}
+        value={(cliente.dia_visita ?? []).length > 0
+          ? (cliente.dia_visita ?? []).map((d: string) => (
+              <span key={d} className="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10.5px] font-semibold capitalize">{d}</span>
+            ))
+          : null}
+      />
+      {esFrecuenciaCalendario(cliente.frecuencia) && (
+        <>
+          <Field label="Fecha de referencia" icon={Calendar} value={cliente.fecha_referencia_visita ?? null} />
+          <Field label="Próxima visita" icon={Calendar} value={proximaVisita} />
+        </>
+      )}
+    </>
+  );
 
   return (
     <div className="flex flex-col h-full bg-muted/30">
@@ -249,15 +264,7 @@ export default function RutaClienteDetalle() {
             </div>
 
             <div className="bg-card rounded-2xl border border-border/60 shadow-sm px-4">
-              <Field label="Frecuencia" icon={Calendar} value={cliente.frecuencia} />
-              <Field
-                label="Días de visita" icon={Calendar}
-                value={(cliente.dia_visita ?? []).length > 0
-                  ? (cliente.dia_visita ?? []).map((d: string) => (
-                      <span key={d} className="inline-block mr-1 mb-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10.5px] font-semibold capitalize">{d}</span>
-                    ))
-                  : null}
-              />
+              {programacionVisita}
             </div>
 
             <div className="bg-card rounded-2xl border border-border/60 shadow-sm px-4">
@@ -351,28 +358,9 @@ export default function RutaClienteDetalle() {
               </div>
             </div>
 
-            <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-4 space-y-3">
-              <div>
-                <label className="text-xs font-semibold text-muted-foreground uppercase">Frecuencia</label>
-                <select className={selectCls} value={form.frecuencia ?? 'semanal'} onChange={e => set('frecuencia', e.target.value as FrecuenciaVisita)}>
-                  {FRECUENCIAS.map(f => <option key={f.value} value={f.value}>{f.label}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-semibold text-muted-foreground uppercase">Días de visita</label>
-                <div className="grid grid-cols-7 gap-1.5 mt-1">
-                  {DIAS.map(d => {
-                    const active = (form.dia_visita ?? []).includes(d);
-                    return (
-                      <button key={d} type="button" onClick={() => toggleDia(d)}
-                        className={cn("h-10 rounded-lg text-[11px] font-bold border active:scale-95",
-                          active ? "bg-primary text-primary-foreground border-primary" : "bg-background text-muted-foreground border-border")}>
-                        {d.slice(0, 1)}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="bg-card rounded-2xl border border-border/60 shadow-sm px-4">
+              {programacionVisita}
+              <p className="text-[11px] text-muted-foreground pb-3">La frecuencia y los días de visita solo los cambia el administrador.</p>
             </div>
 
             <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-4 space-y-3">

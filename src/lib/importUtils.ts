@@ -8,6 +8,7 @@
 // xlsx (≈424 KB) se carga de forma DIFERIDA (import dinámico dentro de cada
 // función que lo usa), para no pesar en la carga inicial.
 import { supabase } from '@/integrations/supabase/client';
+import { esFrecuenciaCalendario } from '@/lib/frecuenciaVisita';
 // todayLocal ya no se usa aquí: el stock inicial no se importa desde productos.
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -382,6 +383,9 @@ export async function importClients(rows: Record<string, any>[], empresaId: stri
       }
       const lista_id = await resolveOrCreate('listas', raw.lista, empresaId, cache);
 
+      // Frecuencias que se aceptan desde Excel (D-074: cada 2/3 semanas no, porque piden día y fecha).
+      const frecuenciaImportada: string | null =
+        ['diaria', 'semanal', 'quincenal', 'mensual'].includes(raw.frecuencia?.toLowerCase?.()) ? raw.frecuencia.toLowerCase() : null;
       const clientData: any = {
         empresa_id: empresaId,
         nombre: raw.nombre?.toString().trim(),
@@ -395,7 +399,7 @@ export async function importClients(rows: Record<string, any>[], empresaId: stri
         credito: raw.credito ? toBool(raw.credito) : false,
         limite_credito: raw.limite_credito ? Number(raw.limite_credito) : 0,
         dias_credito: raw.dias_credito ? Number(raw.dias_credito) : 0,
-        frecuencia: ['diaria', 'semanal', 'quincenal', 'mensual'].includes(raw.frecuencia?.toLowerCase?.()) ? raw.frecuencia.toLowerCase() : 'semanal',
+        frecuencia: frecuenciaImportada ?? 'semanal',
         status: ['activo', 'inactivo', 'suspendido'].includes(raw.status?.toLowerCase?.()) ? raw.status.toLowerCase() : 'activo',
         gps_lat: raw.gps_lat != null && raw.gps_lat !== '' && !isNaN(Number(raw.gps_lat)) ? Number(raw.gps_lat) : null,
         gps_lng: raw.gps_lng != null && raw.gps_lng !== '' && !isNaN(Number(raw.gps_lng)) ? Number(raw.gps_lng) : null,
@@ -409,13 +413,18 @@ export async function importClients(rows: Record<string, any>[], empresaId: stri
       if (clientData.codigo) {
         const { data: existing } = await supabase
           .from('clientes')
-          .select('id')
+          .select('id, frecuencia')
           .eq('empresa_id', empresaId)
           .eq('codigo', clientData.codigo)
           .maybeSingle();
 
         if (existing) {
           const { empresa_id: _, ...updateData } = clientData;
+          // D-074: sin frecuencia válida en el archivo, un cliente cada 2/3 semanas conserva la suya
+          // (antes caía a «semanal»). Las frecuencias de calendario no se importan desde Excel.
+          if (esFrecuenciaCalendario((existing as any).frecuencia) && !frecuenciaImportada) {
+            delete (updateData as any).frecuencia;
+          }
           const { error } = await supabase.from('clientes').update(updateData).eq('id', existing.id);
           if (error) throw error;
           result.updated++;

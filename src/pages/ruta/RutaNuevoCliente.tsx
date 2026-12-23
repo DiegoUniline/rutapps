@@ -7,18 +7,14 @@ import { useAllListasPrecios } from '@/hooks/useData';
 import { usePermisos } from '@/hooks/usePermisos';
 import MobileNoAccess from '@/components/ruta/MobileNoAccess';
 import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, todayLocal } from '@/lib/utils';
 import { locationService } from '@/lib/locationService';
 import type { Cliente, FrecuenciaVisita } from '@/types';
+import { FRECUENCIA_OPCIONES, esFrecuenciaCalendario, exigeUnDiaDeVisita, validarProgramacionVisita } from '@/lib/frecuenciaVisita';
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 
-const FRECUENCIAS: { value: FrecuenciaVisita; label: string }[] = [
-  { value: 'diaria', label: 'Diaria' },
-  { value: 'semanal', label: 'Semanal' },
-  { value: 'quincenal', label: 'Quincenal' },
-  { value: 'mensual', label: 'Mensual' },
-];
+const FRECUENCIAS = FRECUENCIA_OPCIONES;
 
 /* ── Reusable mobile field ── */
 function MField({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
@@ -80,7 +76,10 @@ export default function RutaNuevoCliente() {
 
   const toggleDia = (dia: string) => {
     const current = form.dia_visita ?? [];
-    set('dia_visita', current.includes(dia) ? current.filter(d => d !== dia) : [...current, dia]);
+    // D-074: con frecuencias de un solo día, elegir un día reemplaza al anterior.
+    set('dia_visita', exigeUnDiaDeVisita(form.frecuencia)
+      ? (current.length === 1 && current[0] === dia ? [] : [dia])
+      : (current.includes(dia) ? current.filter(d => d !== dia) : [...current, dia]));
   };
 
   const captureGps = () => {
@@ -97,11 +96,16 @@ export default function RutaNuevoCliente() {
     if (!form.nombre?.trim()) { toast.error('Nombre es obligatorio'); return; }
     if (!(form as any).lista_precio_id) { toast.error('Lista de precios es obligatoria'); return; }
     if (!form.frecuencia) { toast.error('Frecuencia de visita es obligatoria'); return; }
-    if (!form.dia_visita || form.dia_visita.length === 0) { toast.error('Selecciona al menos un día de visita'); return; }
+    // D-074: un solo día (semanal, mensual, cada 2/3 semanas) y fecha de referencia válida.
+    const errorVisita = validarProgramacionVisita({
+      frecuencia: form.frecuencia, dias: form.dia_visita,
+      fechaReferencia: form.fecha_referencia_visita ?? null, hoy: todayLocal(),
+    });
+    if (errorVisita) { toast.error(errorVisita); return; }
 
     setSaving(true);
     try {
-      await saveMutation.mutateAsync(form);
+      await saveMutation.mutateAsync(esFrecuenciaCalendario(form.frecuencia) ? form : { ...form, fecha_referencia_visita: null });
       toast.success('Cliente creado');
       navigate('/ruta', { replace: true });
     } catch (err: any) {
@@ -269,10 +273,17 @@ export default function RutaNuevoCliente() {
                 })}
               </div>
             </MField>
+
+            {esFrecuenciaCalendario(form.frecuencia) && (
+              <MField label="Fecha de referencia para comenzar a contar" required>
+                <input type="date" className={inputCls} max={todayLocal()}
+                  value={form.fecha_referencia_visita ?? ''}
+                  onChange={e => set('fecha_referencia_visita', e.target.value || null)} />
+                <p className="text-[11px] text-muted-foreground">Última visita realizada; debe caer en el día de visita.</p>
+              </MField>
+            )}
           </div>
         )}
-
-        {tab === 'comercial' && (
           <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-4 space-y-3">
             <MField label="Lista de precios" required>
               <select className={selectCls} value={(form as any).lista_precio_id ?? ''} onChange={e => {

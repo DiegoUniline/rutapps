@@ -22,7 +22,7 @@ import { useClienteOrdenRuta, swapOrdenRuta, useInvalidateOrdenRuta } from '@/ho
 import { useRealtimeInvalidate } from '@/hooks/useRealtimeInvalidate';
 import { clienteTieneDia, diaFromDate } from '@/lib/rutaDays';
 import { isSuperAdminEmail } from '@/lib/superAdminEmail';
-import { tocaVisitaPorFrecuencia, etiquetaFrecuencia } from '@/lib/frecuenciaVisita';
+import { tocaVisitaPorFrecuencia, etiquetaFrecuencia, esFrecuenciaCalendario, tocaVisitaCliente, fechaProximaDelDia } from '@/lib/frecuenciaVisita';
 import { useZonaFiltroRuta, clienteEnZona } from '@/components/ruta/ZonaFiltroRuta';
 
 
@@ -275,9 +275,14 @@ export default function RutaClientes() {
   // Frecuencia: un cliente quincenal/mensual solo entra a la lista de visitas
   // cuando ya pasó su intervalo desde la última visita registrada. Antes solo
   // se miraba `dia_visita`, por eso los quincenales salían cada 8 días.
+  // D-074: cada 2/3 semanas se evalúa en la fecha del día que se está viendo (calendario fijo);
+  // las demás frecuencias, como siempre, contra hoy.
+  const fechaDiaFiltro = useMemo(() => fechaProximaDelDia(diaFiltro, todayStr), [diaFiltro, todayStr]);
   const tocaHoy = useCallback((c: any) => (
-    tocaVisitaPorFrecuencia(c.frecuencia, ultimaVisitaPorCliente.get(c.id) ?? null, todayStr)
-  ), [ultimaVisitaPorCliente, todayStr]);
+    esFrecuenciaCalendario(c.frecuencia)
+      ? tocaVisitaCliente(c, null, fechaDiaFiltro)
+      : tocaVisitaPorFrecuencia(c.frecuencia, ultimaVisitaPorCliente.get(c.id) ?? null, todayStr)
+  ), [ultimaVisitaPorCliente, todayStr, fechaDiaFiltro]);
 
   // Lista del modo/día/búsqueda, antes de la zona (base del reordenamiento y de los conteos por zona).
   const filteredBase = myClientes.filter((c: any) => {

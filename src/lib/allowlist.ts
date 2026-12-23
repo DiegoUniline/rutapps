@@ -6,7 +6,7 @@
 export const CLIENTE_COLUMNS = [
   'id','empresa_id','codigo','nombre','telefono','email','contacto','direccion','colonia','cp',
   'notas','rfc','regimen_fiscal','uso_cfdi','requiere_factura','foto_url','foto_fachada_url',
-  'dia_visita','frecuencia','fecha_alta','status','orden','credito','limite_credito','dias_credito',
+  'dia_visita','frecuencia','fecha_referencia_visita','fecha_alta','status','orden','credito','limite_credito','dias_credito',
   'gps_lat','gps_lng','vendedor_id','cobrador_id','zona_id','tarifa_id','lista_id','lista_precio_id',
   'facturama_id','facturama_rfc','facturama_razon_social','facturama_regimen_fiscal',
   'facturama_uso_cfdi','facturama_cp','facturama_direccion_fiscal','facturama_forma_pago',

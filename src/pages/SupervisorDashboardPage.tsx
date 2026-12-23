@@ -32,7 +32,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 import { cn, todayInTimezone, zonedDayRangeISO } from '@/lib/utils';
-import { tocaVisitaPorFrecuencia } from '@/lib/frecuenciaVisita';
+import { tocaVisitaCliente } from '@/lib/frecuenciaVisita';
 import {
   deliveryBelongsToSeller,
   deliveryMatchesStatusFilter,
@@ -288,7 +288,7 @@ export default function SupervisorDashboardPage() {
   const { data: clientesAsignados } = useQuery({
     queryKey: ['supervisor-clientes-asignados', empresa?.id], enabled: !!empresa?.id,
     queryFn: async () => fetchAllPages<any>((from, to) =>
-      supabase.from('clientes').select('id, nombre, vendedor_id, gps_lat, gps_lng, dia_visita, orden, frecuencia')
+      supabase.from('clientes').select('id, nombre, vendedor_id, gps_lat, gps_lng, dia_visita, orden, frecuencia, fecha_referencia_visita')
         .eq('empresa_id', empresa!.id).eq('status', 'activo').range(from, to)),
   });
 
@@ -563,7 +563,7 @@ export default function SupervisorDashboardPage() {
       if (!assignedPerSeller[sid]) assignedPerSeller[sid] = { total: 0, visited: 0 };
       // check if client is scheduled for today (día + frecuencia)
       const dv: string[] = (c.dia_visita ?? []).map((d: string) => normDia(d));
-      const tocaFrecuencia = tocaVisitaPorFrecuencia(c.frecuencia, ultimaVisitaPorCliente.get(c.id) ?? null, desde);
+      const tocaFrecuencia = tocaVisitaCliente(c, ultimaVisitaPorCliente.get(c.id) ?? null, desde);
       if (soloHoy && (!dv.some((d) => d === diaHoyLabel) || !tocaFrecuencia)) return;
       assignedPerSeller[sid].total++;
       if (visitedIds.has(c.id)) assignedPerSeller[sid].visited++;
@@ -594,7 +594,7 @@ export default function SupervisorDashboardPage() {
         const ls = lastSaleByClient[c.id];
         const dias = ls ? Math.floor((todayDate.getTime() - new Date(`${ls.ultima}T12:00:00`).getTime()) / 86400000) : null;
         const dv: string[] = (c.dia_visita ?? []).map((d: string) => normDia(d));
-        const tocaFrecuencia = tocaVisitaPorFrecuencia(c.frecuencia, ultimaVisitaPorCliente.get(c.id) ?? null, desde);
+        const tocaFrecuencia = tocaVisitaCliente(c, ultimaVisitaPorCliente.get(c.id) ?? null, desde);
         return { id: c.id, nombre: c.nombre, vendedor_id: sid, vendedorNombre: sellerNameMap.get(sid) ?? 'Sin asignar', visitado: visitedIds.has(c.id), visitaHoy: dv.some((d) => d === diaHoyLabel) && tocaFrecuencia, frecuencia: c.frecuencia ?? null, gps_lat: c.gps_lat, gps_lng: c.gps_lng, ultimaVisitaFecha: ls?.ultima ?? null, ultimaVisitaValor: ls?.total ?? 0, diasSinComprar: dias, orden: c.orden ?? null };
       })
       .filter((c) => {

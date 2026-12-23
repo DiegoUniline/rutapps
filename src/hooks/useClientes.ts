@@ -31,7 +31,7 @@ export const CLIENTES_ORDEN_BD: Record<string, string> = {
 
 
 /** Columnas de la lista de clientes (pantalla y exportación). */
-const CLIENTES_LISTA_SELECT = 'id, codigo, nombre, telefono, lada, contacto, email, direccion, colonia, requiere_factura, vendedor_id, cobrador_id, zona_id, tarifa_id, lista_id, lista_precio_id, status, orden, credito, limite_credito, dias_credito, dia_visita, gps_lat, gps_lng, frecuencia, foto_url, foto_fachada_url, facturama_rfc, facturama_razon_social, facturama_regimen_fiscal, facturama_uso_cfdi, facturama_cp, facturama_forma_pago, facturama_correo_facturacion, facturama_direccion_fiscal, rfc_validado_status, rfc_validado_at, notas_fiscales, es_publico_general, recibir_notificaciones, notas, fecha_alta, created_at, updated_at';
+const CLIENTES_LISTA_SELECT = 'id, codigo, nombre, telefono, lada, contacto, email, direccion, colonia, requiere_factura, vendedor_id, cobrador_id, zona_id, tarifa_id, lista_id, lista_precio_id, status, orden, credito, limite_credito, dias_credito, dia_visita, gps_lat, gps_lng, frecuencia, fecha_referencia_visita, foto_url, foto_fachada_url, facturama_rfc, facturama_razon_social, facturama_regimen_fiscal, facturama_uso_cfdi, facturama_cp, facturama_forma_pago, facturama_correo_facturacion, facturama_direccion_fiscal, rfc_validado_status, rfc_validado_at, notas_fiscales, es_publico_general, recibir_notificaciones, notas, fecha_alta, created_at, updated_at';
 
 /** Filtros de la lista de clientes (los mismos para la página y para exportar todo). */
 interface FiltrosListaClientes {
@@ -161,7 +161,7 @@ export function useClientes(search?: string, statusFilter?: string, enabled = tr
       // Mismo motivo que useClientesPaginated: joins fuera, enriquecer en cliente.
       const rows = await fetchAllPages<any>((from, to) => {
         let q = supabase.from('clientes')
-          .select('id, codigo, nombre, telefono, lada, contacto, email, rfc, direccion, colonia, requiere_factura, vendedor_id, cobrador_id, zona_id, tarifa_id, lista_id, lista_precio_id, status, orden, credito, limite_credito, dias_credito, dia_visita, gps_lat, gps_lng, frecuencia, foto_url, foto_fachada_url')
+          .select('id, codigo, nombre, telefono, lada, contacto, email, rfc, direccion, colonia, requiere_factura, vendedor_id, cobrador_id, zona_id, tarifa_id, lista_id, lista_precio_id, status, orden, credito, limite_credito, dias_credito, dia_visita, gps_lat, gps_lng, frecuencia, fecha_referencia_visita, foto_url, foto_fachada_url')
           .eq('empresa_id', empresa!.id)
           .order('nombre', { ascending: true })
           .range(from, to);

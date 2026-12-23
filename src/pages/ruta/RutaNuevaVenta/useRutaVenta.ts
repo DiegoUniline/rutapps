@@ -534,7 +534,7 @@ export function useRutaVenta(opts?: { onAlmacenMissing?: () => void }) {
     if (tipoVenta !== 'pedido') return;
     if (fechaEntrega) return;
     const dias = (selectedClienteData as any)?.dia_visita as string[] | null | undefined;
-    setFechaEntrega(nextVisitDate(dias));
+    setFechaEntrega(nextVisitDate(dias, new Date(), selectedClienteData as any));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tipoVenta, clienteId]);
 

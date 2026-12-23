@@ -43,6 +43,7 @@ import { validarSinUsos } from '@/lib/registrosInactivos';
 import { fmtDate } from '@/lib/utils';
 import { useThumb } from '@/hooks/useThumb';
 import { thumbUrl } from '@/lib/imageThumb';
+import { esFrecuenciaCalendario, nombreFrecuencia } from '@/lib/frecuenciaVisita';
 
 
 const CLIENTES_COLUMNS: ExportColumn[] = [
@@ -126,7 +127,9 @@ const CLIENTES_TABLE_COLUMNS: (ColumnDef & {
   { key: 'credito', label: 'Crédito', align: 'center', render: c => (c.credito ? 'Sí' : 'No') },
   { key: 'limite_credito', label: 'Límite crédito', align: 'right', render: c => fmtMoney(Number(c.limite_credito ?? 0)) },
   { key: 'dias_credito', label: 'Días crédito', align: 'right', render: c => dash(c.dias_credito) },
-  { key: 'frecuencia', label: 'Frecuencia', render: c => dash(c.frecuencia) },
+  { key: 'frecuencia', label: 'Frecuencia', render: c => (esFrecuenciaCalendario(c.frecuencia)
+    ? `${nombreFrecuencia(c.frecuencia)}${c.fecha_referencia_visita ? ` · desde ${c.fecha_referencia_visita}` : ''}`
+    : dash(c.frecuencia)) },
   { key: 'orden', label: 'Orden', align: 'right', render: c => dash(c.orden) },
   { key: 'gps', label: 'GPS', render: c => (c.gps_lat && c.gps_lng ? `${Number(c.gps_lat).toFixed(5)}, ${Number(c.gps_lng).toFixed(5)}` : '—') },
   { key: 'foto', label: 'Foto', align: 'center', render: c => miniatura(c.foto_url) },

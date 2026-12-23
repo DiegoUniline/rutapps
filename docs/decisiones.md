@@ -504,8 +504,21 @@
 - **Archivos:** `supabase/migrations/20261202010000_d072_facturas_stripe_unica.sql`.
 
 ## D-073 — Tareas comerciales «Mi día» en Super Admin (R1)
-- **Fecha:** 2026-12-04 · **Autor:** Diego León (dueño) · **Estado:** APROBADO R1 («si así hazlo en ese panel»). Migración pendiente de aplicar (`CONFIRMO`).
+- **Fecha:** 2026-12-04 · **Autor:** Diego León (dueño) · **Estado:** APROBADO R1 («si así hazlo en ese panel»). **Aplicada 2026-12-23** (`CONFIRMO publicar D-074`).
 - **Problema (evidencia, informe BI nov-2026):** 10 de 11 demos que no contrataron nunca cargaron productos; 110 de 141 demos sin contactar; 20 empresas con tarjeta rechazada; 20 clientes en riesgo.
 - **Decisión:** motor de tareas en Super Admin → «Mi día · Tareas». Tablas `crm_reglas` (editables: activa, prioridad, plazo, guion, mensaje WhatsApp), `crm_tareas` (una por empresa+regla+ciclo, sin duplicados), `crm_actividad`. `fn_crm_tareas_generar` cada 5 min (cron `crm-tareas-generar`) con 10 reglas: demo nueva (15 min), demo 24 h sin productos, demo sin uso 3–30 d, demo por vencer ≤ 2 d, primer pago (bienvenida, día 7, día 30), pago rechazado (past_due/pendiente_pago/suspended, 1 por mes), cliente activo sin ventas 7 d (1 por semana), solicitud de cancelación. Cierre automático: demo que paga, demo que carga productos, suscripción que vuelve a activa. Llamar/WhatsApp registra intento y actualiza el CRM de demos (`admin_trial_crm_leads`). Responsables = `commission_people` internos.
 - **Siguientes vueltas (propuestas, sin aprobar):** R2 AI (briefing 8 am y guion por tarea con Gemini), R3 respuesta automática en chats web + botón «Que RutApp cargue mis productos» (WhatsApp depende de Zernio, D-054), R4 métricas de velocidad de contacto y conversión.
 - **Archivos:** `supabase/migrations/20261204010000_crm_tareas.sql`, `src/components/admin/AdminTareasTab.tsx`, `src/lib/crmTareas.ts`, `src/test/crmTareas.test.ts`, `docs/sql/2026-12-04_verificar_d073.sql`.
+
+## D-074 — Visitas «Cada 2 semanas» y «Cada 3 semanas» con fecha de referencia
+- **Fecha:** 2026-12-23 · **Autor:** Diego León (dueño) · **Estado:** APROBADO («OK construir»). **Aplicada 2026-12-23** (`CONFIRMO publicar D-074`).
+- **Antes (evidencia):** la frecuencia no tenía calendario: quincenal/mensual = días mínimos desde la última visita registrada (8/24), semanal/diaria siempre en su día (`src/lib/frecuenciaVisita.ts`). Sin validación en BD.
+- **Decisión:**
+  1. Nuevas frecuencias `cada_2_semanas` (14 días) y `cada_3_semanas` (21 días) con calendario fijo: tocan en `fecha_referencia_visita` + 14/21, + 28/42… La fecha de referencia es la última visita realizada: obligatoria, no futura y en el día de visita.
+  2. Un solo día de visita para semanal, mensual y las nuevas, exigido al crear o editar (los clientes actuales con varios días se quedan así hasta que se editen; quincenal y diaria sin cambio). Respuesta del dueño tras aviso de contradicción: «Semanal y mensual 1 día».
+  3. No visitado: espera a la siguiente fecha programada (calendario fijo).
+  4. El administrador pone y cambia frecuencia, días y fecha; el vendedor solo los elige en el alta desde la app; en la ficha del cliente en ruta quedan de solo lectura (todas las frecuencias).
+  5. Si cambia el día de un cliente cada 2/3 semanas se pide nueva fecha de referencia.
+- **Sin cambio:** cálculo de diaria/semanal/quincenal/mensual; ningún cliente actual se modifica. Importación desde Excel no acepta las frecuencias nuevas y no regresa a «semanal» a un cliente cada 2/3 semanas.
+- **Pendiente (fuera de alcance):** mapa, navegación, entregas, monitor de rutas, reporte de no visitados y visitas planeadas siguen mirando solo días (ignoran toda frecuencia).
+- **Archivos:** `supabase/migrations/20261223010000_d074_frecuencias_calendario_enum.sql`, `supabase/migrations/20261223020000_d074_fecha_referencia_visita.sql`, `src/lib/frecuenciaVisita.ts`, `src/lib/nextVisitDate.ts`, `src/pages/ClienteFormPage.tsx`, `src/pages/ruta/RutaNuevoCliente.tsx`, `src/pages/ruta/RutaClienteDetalle.tsx`, `src/pages/ruta/RutaClientes.tsx`, `src/pages/SupervisorDashboardPage.tsx`, `src/test/d074FrecuenciaCalendario.test.ts`.

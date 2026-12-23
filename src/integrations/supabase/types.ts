@@ -1919,6 +1919,7 @@ export type Database = {
           facturama_rfc: string | null
           facturama_uso_cfdi: string | null
           fecha_alta: string | null
+          fecha_referencia_visita: string | null
           foto_fachada_url: string | null
           foto_url: string | null
           frecuencia: Database["public"]["Enums"]["frecuencia_visita"] | null
@@ -1973,6 +1974,7 @@ export type Database = {
           facturama_rfc?: string | null
           facturama_uso_cfdi?: string | null
           fecha_alta?: string | null
+          fecha_referencia_visita?: string | null
           foto_fachada_url?: string | null
           foto_url?: string | null
           frecuencia?: Database["public"]["Enums"]["frecuencia_visita"] | null
@@ -2027,6 +2029,7 @@ export type Database = {
           facturama_rfc?: string | null
           facturama_uso_cfdi?: string | null
           fecha_alta?: string | null
+          fecha_referencia_visita?: string | null
           foto_fachada_url?: string | null
           foto_url?: string | null
           frecuencia?: Database["public"]["Enums"]["frecuencia_visita"] | null
@@ -12547,7 +12550,13 @@ export type Database = {
         | "ultimo_compra"
         | "ultimo_proveedor"
       condicion_pago: "contado" | "credito" | "por_definir"
-      frecuencia_visita: "diaria" | "semanal" | "quincenal" | "mensual"
+      frecuencia_visita:
+        | "diaria"
+        | "semanal"
+        | "quincenal"
+        | "mensual"
+        | "cada_2_semanas"
+        | "cada_3_semanas"
       motivo_devolucion:
         | "no_vendido"
         | "vencido"
@@ -12765,7 +12774,14 @@ export const Constants = {
         "ultimo_proveedor",
       ],
       condicion_pago: ["contado", "credito", "por_definir"],
-      frecuencia_visita: ["diaria", "semanal", "quincenal", "mensual"],
+      frecuencia_visita: [
+        "diaria",
+        "semanal",
+        "quincenal",
+        "mensual",
+        "cada_2_semanas",
+        "cada_3_semanas",
+      ],
       motivo_devolucion: [
         "no_vendido",
         "vencido",

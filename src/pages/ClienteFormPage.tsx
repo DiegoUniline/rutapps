@@ -27,6 +27,7 @@ import { confirmDialog } from '@/lib/confirm';
 import { fetchAllPages } from '@/lib/supabasePaginate';
 import { puedeReemplazarFormulario } from '@/lib/formSync';
 import { opcionesConAsignado } from '@/lib/registrosInactivos';
+import { FRECUENCIA_OPCIONES, esFrecuenciaCalendario, exigeUnDiaDeVisita, validarProgramacionVisita, proximaVisitaCalendario } from '@/lib/frecuenciaVisita';
 
 const defaultCliente: Partial<Cliente> = {
   codigo: '', nombre: '', contacto: '', telefono: '', lada: '', email: '', direccion: '',
@@ -388,9 +389,15 @@ export default function ClienteFormPage() {
     if (!form.nombre) { toast.error('Nombre es obligatorio'); return; }
     if (!(form as any).lista_precio_id) { toast.error('Lista de precios es obligatoria'); return; }
     if (!form.frecuencia) { toast.error('Frecuencia de visita es obligatoria'); return; }
-    if (!form.dia_visita || form.dia_visita.length === 0) { toast.error('Selecciona al menos un día de visita'); return; }
+    // D-074: un solo día (semanal, mensual, cada 2/3 semanas) y fecha de referencia válida.
+    const errorVisita = validarProgramacionVisita({
+      frecuencia: form.frecuencia, dias: form.dia_visita,
+      fechaReferencia: form.fecha_referencia_visita ?? null, hoy: todayLocal(),
+    });
+    if (errorVisita) { toast.error(errorVisita); return; }
+    const payload = esFrecuenciaCalendario(form.frecuencia) ? form : { ...form, fecha_referencia_visita: null };
     try {
-      const result = await saveMutation.mutateAsync(isNew ? form : { ...form, id });
+      const result = await saveMutation.mutateAsync(isNew ? payload : { ...payload, id });
       // Save pedido sugerido
       const clienteId = isNew ? result?.id : id;
       if (clienteId && pedidoDirty) {
@@ -472,15 +479,22 @@ export default function ClienteFormPage() {
 
   const toggleDia = (dia: string) => {
     const current = form.dia_visita ?? [];
-    set('dia_visita', current.includes(dia) ? current.filter(d => d !== dia) : [...current, dia]);
+    // D-074: con frecuencias de un solo día, elegir un día reemplaza al anterior.
+    const siguiente = exigeUnDiaDeVisita(form.frecuencia)
+      ? (current.length === 1 && current[0] === dia ? [] : [dia])
+      : (current.includes(dia) ? current.filter(d => d !== dia) : [...current, dia]);
+    setForm(prev => ({
+      ...prev,
+      dia_visita: siguiente,
+      // D-074: si cambia el día de un cliente cada 2/3 semanas, se pide una fecha de referencia nueva.
+      ...(esFrecuenciaCalendario(prev.frecuencia) ? { fecha_referencia_visita: null } : {}),
+    }));
   };
 
-  const frecuenciaOpts = [
-    { value: 'diaria', label: 'Diaria' },
-    { value: 'semanal', label: 'Semanal' },
-    { value: 'quincenal', label: 'Quincenal' },
-    { value: 'mensual', label: 'Mensual' },
-  ];
+  const frecuenciaOpts = FRECUENCIA_OPCIONES;
+  const proximaVisita = esFrecuenciaCalendario(form.frecuencia)
+    ? proximaVisitaCalendario(form.frecuencia, form.fecha_referencia_visita, todayLocal())
+    : null;
 
   // Pedido sugerido helpers
   const addPedidoProduct = (p: { id: string; codigo: string; nombre: string }) => {
@@ -810,6 +824,20 @@ export default function ClienteFormPage() {
                       ))}
                     </div>
                   </div>
+                  {esFrecuenciaCalendario(form.frecuencia) && (
+                    <div className="odoo-field-row">
+                      <span className="odoo-field-label">Fecha de referencia para comenzar a contar *</span>
+                      <div className="flex flex-col gap-0.5">
+                        <input type="date" value={form.fecha_referencia_visita ?? ''} max={todayLocal()}
+                          onChange={e => set('fecha_referencia_visita', e.target.value || null)}
+                          className="h-7 rounded border border-input bg-background px-2 text-[12px]" />
+                        <span className="text-[11px] text-muted-foreground">
+                          Última visita realizada; debe caer en el día de visita.
+                          {proximaVisita ? ` Próxima visita: ${proximaVisita}` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </OdooSection>
               </div>
               <div className="space-y-1">

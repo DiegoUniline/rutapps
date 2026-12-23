@@ -3,7 +3,7 @@
 > Generado con `scripts/gen-docs-schema.ts` a partir de `src/integrations/supabase/types.ts`.
 > No editar a mano: regenerar tras cada migración.
 
-**Totales:** 184 tablas · 2 vistas · 156 funciones RPC · 17 enums.
+**Totales:** 184 tablas · 2 vistas · 156 funciones RPC · 16 enums.
 
 ## Índice de tablas
 
@@ -42,7 +42,7 @@
 - [cliente_orden_ruta](#clienteordenruta) (11 campos)
 - [cliente_orden_ruta_dia_respaldo](#clienteordenrutadiarespaldo) (12 campos)
 - [cliente_pedido_sugerido](#clientepedidosugerido) (5 campos)
-- [clientes](#clientes) (52 campos)
+- [clientes](#clientes) (53 campos)
 - [cobradores](#cobradores) (6 campos)
 - [cobro_aplicaciones](#cobroaplicaciones) (5 campos)
 - [cobro_reintentos](#cobroreintentos) (11 campos)
@@ -879,6 +879,7 @@
 | `facturama_rfc` | string | sí |  |  |
 | `facturama_uso_cfdi` | string | sí |  |  |
 | `fecha_alta` | string | sí |  |  |
+| `fecha_referencia_visita` | string | sí |  |  |
 | `foto_fachada_url` | string | sí |  |  |
 | `foto_url` | string | sí |  |  |
 | `frecuencia` | Database["public"]["Enums"]["frecuencia_visita"] | sí |  |  |
@@ -4085,7 +4086,6 @@
 
 - `aplica_a_tarifa`: "todos" | "categoria" | "producto" | "grupo"
 - `condicion_pago`: "contado" | "credito" | "por_definir"
-- `frecuencia_visita`: "diaria" | "semanal" | "quincenal" | "mensual"
 - `notification_redirect_type`: "internal" | "external" | "both"
 - `notification_type`: "banner" | "modal" | "bubble"
 - `status_carga`: "pendiente" | "en_ruta" | "completada" | "cancelada"
