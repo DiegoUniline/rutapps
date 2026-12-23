@@ -6,6 +6,8 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { fmtDate } from '@/lib/utils';
 import DateFilterBar from '@/components/ruta/DateFilterBar';
 import DatePresetButtons from '@/components/ruta/DatePresetButtons';
+import { useRangoServidor, useLineasVentasServidor } from '@/hooks/useRangoServidor';
+import AvisoRango from '@/components/ruta/AvisoRango';
 import { Search } from 'lucide-react';
 
 export default function RutaProductosVendidos() {
@@ -29,13 +31,32 @@ export default function RutaProductosVendidos() {
     empresa_id: empresa?.id,
   }, { enabled: !!empresa?.id });
 
+  // D-075: fuera de los días guardados en el teléfono, ventas y líneas del rango vienen del servidor.
+  const rango = useRangoServidor<any>({
+    tabla: 'ventas', empresaId: empresa?.id, filtros: { vendedor_id: vendedorId },
+    desde, hasta, local: ventas as any[] | undefined,
+  });
+  const idsSinLineasLocales = useMemo(() => {
+    if (rango.estado !== 'servidor') return [];
+    const conLineas = new Set(((ventaLineas ?? []) as any[]).map(l => l.venta_id));
+    return filterByDate((rango.data ?? []) as any[], 'fecha')
+      .filter((v: any) => v.status !== 'cancelado' && !conLineas.has(v.id))
+      .map((v: any) => v.id as string);
+  }, [rango.estado, rango.data, ventaLineas, filterByDate]);
+  const lineasServidor = useLineasVentasServidor(idsSinLineasLocales, rango.estado === 'servidor');
+  const lineasTodas = useMemo(
+    () => [...((ventaLineas ?? []) as any[]), ...(lineasServidor.data ?? [])],
+    [ventaLineas, lineasServidor.data],
+  );
+  const estadoProductos = rango.estado === 'servidor' && lineasServidor.isLoading ? 'cargando' : rango.estado;
+
   const productoMap = useMemo(() =>
     new Map((productos ?? []).map((p: any) => [p.id, p.nombre])),
     [productos]
   );
 
   const grouped = useMemo(() => {
-    const validVentas = filterByDate((ventas ?? []) as any[], 'fecha')
+    const validVentas = filterByDate((rango.data ?? []) as any[], 'fecha')
       .filter((v: any) => v.status !== 'cancelado');
     const ventaIds = new Set(validVentas.map((v: any) => v.id));
     const ventaFechaMap = new Map(validVentas.map((v: any) => [v.id, v.fecha]));
@@ -43,7 +64,7 @@ export default function RutaProductosVendidos() {
     // Group lines by date → product
     const byDate: Record<string, Record<string, { cantidad: number; total: number; nombre: string }>> = {};
 
-    for (const l of (ventaLineas ?? []) as any[]) {
+    for (const l of lineasTodas) {
       if (!ventaIds.has(l.venta_id)) continue;
       const fecha = ventaFechaMap.get(l.venta_id) ?? 'Sin fecha';
       const nombre = productoMap.get(l.producto_id) ?? 'Producto';
@@ -67,12 +88,13 @@ export default function RutaProductosVendidos() {
         totalDia: Object.values(prods).reduce((s, p) => s + p.total, 0),
         unidadesDia: Object.values(prods).reduce((s, p) => s + p.cantidad, 0),
       }));
-  }, [ventas, ventaLineas, productoMap, search, desde, hasta, filterByDate]);
+  }, [rango.data, lineasTodas, productoMap, search, desde, hasta, filterByDate]);
 
   return (
     <div className="px-4 py-3 space-y-3">
       <DateFilterBar desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
       <DatePresetButtons desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
+      <AvisoRango estado={estadoProductos} aviso={lineasServidor.isError ? 'No se pudieron consultar los productos del rango en el servidor.' : rango.aviso} />
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />

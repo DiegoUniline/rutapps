@@ -6,6 +6,8 @@ import { useOfflineQuery } from '@/hooks/useOfflineData';
 import { useDateFilter } from '@/hooks/useDateFilter';
 import DateFilterBar from '@/components/ruta/DateFilterBar';
 import DatePresetButtons from '@/components/ruta/DatePresetButtons';
+import { useRangoServidor } from '@/hooks/useRangoServidor';
+import AvisoRango from '@/components/ruta/AvisoRango';
 import { useCurrency } from '@/hooks/useCurrency';
 import { esCobroSinDinero } from '@/lib/saldoFavor';
 
@@ -34,7 +36,12 @@ export default function RutaCobros() {
   const { data: clientes } = useOfflineQuery('clientes', { empresa_id: empresa?.id }, { enabled: !!empresa?.id });
   const clienteMap = new Map((clientes ?? []).map((c: any) => [c.id, c.nombre]));
 
-  const filteredCobros = filterByDate((cobros ?? []) as any[], 'fecha');
+  // D-075: fuera de los días guardados en el teléfono, el rango se completa con el servidor.
+  const rango = useRangoServidor<any>({
+    tabla: 'cobros', empresaId: empresa?.id, filtros: { user_id: user?.id },
+    desde, hasta, local: cobros as any[] | undefined,
+  });
+  const filteredCobros = filterByDate((rango.data ?? []) as any[], 'fecha');
   // El saldo a favor no es dinero cobrado: se excluye del total (pero se lista).
   const totalFiltrado = filteredCobros
     .filter((c: any) => !esCobroSinDinero(c.metodo_pago))
@@ -71,6 +78,7 @@ export default function RutaCobros() {
         <DateFilterBar desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
 
         <DatePresetButtons desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
+        <AvisoRango estado={rango.estado} aviso={rango.aviso} />
 
         {filteredCobros.length > 0 && (
           <div className="bg-card rounded-2xl p-5 shadow-sm flex items-center justify-between">

@@ -11,6 +11,8 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { useDateFilter } from '@/hooks/useDateFilter';
 import DateFilterBar from '@/components/ruta/DateFilterBar';
 import DatePresetButtons from '@/components/ruta/DatePresetButtons';
+import { useRangoServidor } from '@/hooks/useRangoServidor';
+import AvisoRango from '@/components/ruta/AvisoRango';
 import { fmtDate } from '@/lib/utils';
 import { DESTINO_DEVOLUCION_CORTO } from '@/lib/devolucionGuardado';
 import { ACCION_DEVOLUCION_LABELS, MOTIVO_DEVOLUCION_LABELS } from '@/lib/ticketModelo';
@@ -67,13 +69,18 @@ function RutaDevolucionInner() {
 
   const clienteMap = useMemo(() => new Map(((clientes ?? []) as { id: string; nombre: string }[]).map(c => [c.id, c.nombre])), [clientes]);
   const productoMap = useMemo(() => new Map(((productos ?? []) as { id: string; nombre: string }[]).map(p => [p.id, p.nombre])), [productos]);
+  // D-075: fuera de los días guardados en el teléfono, el rango se completa con el servidor.
+  const rango = useRangoServidor<any>({
+    tabla: 'devoluciones', empresaId: empresa?.id, filtros: { vendedor_id: vendedorId },
+    desde, hasta, local: historial as any[] | undefined,
+  });
   const filteredHistorial = useMemo(
-    () => filterByDate((historial ?? []) as unknown as DevolucionRow[], 'fecha'),
-    [historial, filterByDate],
+    () => filterByDate((rango.data ?? []) as unknown as DevolucionRow[], 'fecha'),
+    [rango.data, filterByDate],
   );
   const detalle = useMemo(
-    () => ((historial ?? []) as unknown as DevolucionRow[]).find(d => d.id === detalleId) ?? null,
-    [historial, detalleId],
+    () => ((rango.data ?? []) as unknown as DevolucionRow[]).find(d => d.id === detalleId) ?? null,
+    [rango.data, detalleId],
   );
   const detalleLineas = (lineas ?? []) as unknown as LineaRow[];
 
@@ -120,6 +127,7 @@ function RutaDevolucionInner() {
           <h3 className="text-[13px] font-bold text-foreground">Historial</h3>
           <DateFilterBar desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
           <DatePresetButtons desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
+          <AvisoRango estado={rango.estado} aviso={rango.aviso} />
           <div className="space-y-1.5">
             {filteredHistorial.length === 0 && (
               <p className="text-center text-muted-foreground text-[12px] py-6">Sin devoluciones en el periodo</p>

@@ -7,6 +7,8 @@ import { fmtDate } from '@/lib/utils';
 import { useDateFilter } from '@/hooks/useDateFilter';
 import DateFilterBar from '@/components/ruta/DateFilterBar';
 import DatePresetButtons from '@/components/ruta/DatePresetButtons';
+import { useRangoServidor } from '@/hooks/useRangoServidor';
+import AvisoRango from '@/components/ruta/AvisoRango';
 import { useCurrency } from '@/hooks/useCurrency';
 import { isSuperAdminEmail } from '@/lib/superAdminEmail';
 import { useDataVisibility } from '@/hooks/useDataVisibility';
@@ -63,7 +65,12 @@ export default function RutaVentas() {
 
   const totalPorCobrar = porCobrar.reduce((s, v: any) => s + (v.saldo_pendiente ?? 0), 0);
 
-  const enrichedTodas = filterByDate(ventasVisibles, 'fecha').map((v: any) => ({
+  // D-075: fuera de los días guardados en el teléfono, el rango se completa con el servidor.
+  const rango = useRangoServidor<any>({
+    tabla: 'ventas', empresaId: empresa?.id, filtros: { vendedor_id: vendedorId },
+    desde, hasta, local: ventasVisibles,
+  });
+  const enrichedTodas = filterByDate((rango.data ?? []) as any[], 'fecha').map((v: any) => ({
     ...v,
     _clienteNombre: clienteMap.get(v.cliente_id) ?? 'Sin cliente',
   }));
@@ -166,6 +173,7 @@ export default function RutaVentas() {
           <>
             <DateFilterBar desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
             <DatePresetButtons desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
+            <AvisoRango estado={rango.estado} aviso={rango.aviso} />
             {ventasDirectas.length > 0 && (
               <div className="mt-2 bg-card rounded-xl p-3 shadow-sm flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -186,6 +194,7 @@ export default function RutaVentas() {
           <>
             <DateFilterBar desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
             <DatePresetButtons desde={desde} hasta={hasta} onDesdeChange={setDesde} onHastaChange={setHasta} />
+            <AvisoRango estado={rango.estado} aviso={rango.aviso} />
             {pedidos.length > 0 && (
               <div className="mt-2 bg-warning/8 border border-warning/20 rounded-xl p-3 flex items-center justify-between">
                 <div className="flex items-center gap-3">
