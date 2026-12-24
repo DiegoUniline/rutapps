@@ -237,13 +237,15 @@ export interface ModeloTicket {
   cuerpo: RenglonTicket[];
   /** Pie centrado: gracias, notas de ticket, texto libre del pie. */
   pie: string[];
-  /** Marca Rutapp: siempre visible, no configurable. */
+  /** Marca Rutapp al pie. D-077: retirada de los tickets (queda vacía). */
   marca: string[];
   totales: TotalesTicket;
   resumen: TicketTotalsSummary;
 }
 
-export const MARCA_RUTAPP = ['Rutapp.mx', 'Sistema de Venta en ruta', 'Contrata al 317 104 5954'];
+// D-077 (2026-12-24): el dueño pidió quitar del ticket «Rutapp.mx / Sistema de Venta en ruta /
+// Contrata al 317 104 5954». Venta, liquidación y stock a bordo la toman de aquí.
+export const MARCA_RUTAPP: string[] = [];
 
 interface PromoIndex {
   promosConDesc: NonNullable<TicketData['promociones']>;

@@ -86,13 +86,14 @@ describe('ticketPdf: mismo contenido que el maquetado único', () => {
     });
   }
 
-  it('trae folio, cliente, total y la marca', async () => {
+  it('trae folio, cliente y total, sin la marca Rutapp (D-077)', async () => {
     const { textos } = await pdfDe(ticketRutaCredito);
     const todo = textos.join('\n');
     expect(todo).toContain(`Folio: ${ticketRutaCredito.folio}`);
     expect(todo).toContain('Cliente: Tienda La Esperanza');
     expect(todo).toMatch(/Total\s+\$[\d,]+\.\d\d/);
-    expect(todo).toContain('Rutapp.mx');
+    expect(todo).not.toContain('Rutapp.mx');
+    expect(todo).not.toContain('317 104 5954');
   });
 });
 

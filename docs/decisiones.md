@@ -537,3 +537,8 @@
 - **Decisión:** (1) un elemento cuya fila trae `venta_id`/`cobro_id` de una venta o cobro cuya ALTA sigue en la cola no se intenta (espera sin gastar intentos); (2) los fallos de red se cuentan aparte (`fallosRed`): solo marcan la espera entre intentos, no mandan a fallidas; (3) con señal, «Cobrar» (detalle de venta y Cobrar) se bloquea si esa venta tiene un cobro esperando subir. Sin señal no cambia (el saldo local ya lo descuenta).
 - **Archivos:** `src/lib/colaDependencias.ts`, `src/lib/syncQueue.ts`, `src/lib/offlineDb.ts`, `src/pages/ruta/RutaVentaDetalle/useVentaDetalle.ts`, `src/pages/ruta/RutaCobrar.tsx`, `src/test/d076ColaDependencias.test.ts`, `src/test/d076ColaOrdenIncidente.test.ts`. Sin cambios de BD.
 - **Límite:** elementos que ya estaban en la cola con `retries` inflados por la red los conservan; el punto (1) evita que choquen con su venta.
+
+## D-077 — Ticket sin la marca Rutapp al pie
+- **Fecha:** 2026-12-24 · **Autor:** Diego León (dueño) · **Estado:** APROBADO («Los 3 tickets»). **Publicada 2026-12-24** (`CONFIRMO publicar D-077`).
+- **Decisión:** se quitan únicamente las líneas «Rutapp.mx / Sistema de Venta en ruta / Contrata al 317 104 5954» del ticket de venta, de liquidación y de stock a bordo, para todas las empresas (pantalla, PDF, texto para compartir e impresora Bluetooth). El resto del pie (gracias, notas, texto libre) no cambia. El estado de cuenta PDF («rutapp.mx») no se toca.
+- **Archivos:** `src/lib/ticketModelo.ts` (`MARCA_RUTAPP` vacío), `src/test/ticketModelo.test.ts`, `src/test/ticketPdf.test.ts`.

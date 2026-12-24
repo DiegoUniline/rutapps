@@ -38,8 +38,9 @@ const htmlEncabezado = (html: string) => unescape(html.split('<pre')[0].replace(
 /** Desde el primer separador hasta antes de la marca Rutapp, sin renglones vacíos. */
 function cuerpoComparable(lineas: string[]): string[] {
   const ini = lineas.findIndex(l => /^-{10,}$/.test(l.trim()));
+  // Los tickets de antes (fixture) traían la marca Rutapp al pie; los de ahora ya no (D-077).
   const fin = lineas.findIndex(l => l.trim() === 'Rutapp.mx');
-  return lineas.slice(ini, fin).map(norm).filter(Boolean);
+  return lineas.slice(ini, fin === -1 ? undefined : fin).map(norm).filter(Boolean);
 }
 
 async function salidas(td: TicketData) {
@@ -83,7 +84,7 @@ describe('construirModeloTicket — renglones del ticket de ejemplo', () => {
     expect(textos).toEqual(expect.arrayContaining(['PROMOCIONES APLICADAS', 'EDO. CUENTA', 'PAGOS RECIBIDOS', 'DEVOLUCIONES', '1x Galletas surtidas']));
     expect(m.cuerpo.some(r => r.tipo === 'firmas')).toBe(true);
     expect(m.pie[0]).toBe('Gracias por su compra');
-    expect(m.marca).toEqual(['Rutapp.mx', 'Sistema de Venta en ruta', 'Contrata al 317 104 5954']);
+    expect(m.marca).toEqual([]); // D-077: sin marca Rutapp al pie
   });
 
   it('cuadra: sin impuestos − descuentos = gravable; gravable + IEPS + IVA = total', () => {
@@ -280,8 +281,9 @@ describe('comprobante en pantalla (TicketVenta) usa el mismo ticket', () => {
 
   it('el texto para compartir lleva los mismos renglones', () => {
     const texto = ticketATexto(construirModeloTicket(ticketEjemplo));
-    for (const t of ['Total                    $200.40', 'Total pagado             $150.00', '1x AGU-1L Agua 1L         GRATIS', 'Rutapp.mx']) {
+    for (const t of ['Total                    $200.40', 'Total pagado             $150.00', '1x AGU-1L Agua 1L         GRATIS']) {
       expect(texto).toContain(t);
     }
+    for (const t of ['Rutapp.mx', 'Sistema de Venta en ruta', 'Contrata al 317 104 5954']) expect(texto).not.toContain(t);
   });
 });
